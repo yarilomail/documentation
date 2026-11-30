@@ -17,9 +17,20 @@ forwarder can still deliver mail from a domain with a strict DMARC policy.
 
 arc-milter runs on relay-fwd-out of
 [yarilo-postfix](https://github.com/yarilomail/yarilo-postfix), after
-dkim-milter-fwd, so its signature covers the forwarder's `DKIM-Signature`.
-relay-fwd-out carries the mail yarilo sends to other domains, so ARC applies
-to a redirect to another domain only. A redirect to a mailbox of a local
+dkim-milter-fwd. relay-fwd-out carries the mail yarilo sends to other
+domains: the mail it writes itself (vacation replies, notifications, reports)
+and the mail it passes on (a Sieve `redirect`).
+
+Only a message carrying `SEAL_ONLY_WITH_HEADER`, by default
+`X-Sieve-Redirected-From`, which yarilo adds to a redirect, is sealed. ARC
+vouches for mail passed on; a reply yarilo wrote itself has nothing to vouch
+for, gets no ARC set and counts as `not_forwarded`. It is signed instead by
+dkim-milter-fwd with its own `From` domain's key, while a redirect carries no
+DKIM signature of ours: its envelope is rewritten by SRS and the ARC set
+covers the author's own `DKIM-Signature`, if it has one. An empty
+`SEAL_ONLY_WITH_HEADER` seals every message.
+
+ARC applies to a redirect to another domain only. A redirect to a mailbox of a local
 domain goes from relay-fwd straight to delivery and is not sealed: it never
 leaves the installation.
 
@@ -57,15 +68,31 @@ At the end of the message:
    - `ARC-Authentication-Results`: `i=`, then the first
      `Authentication-Results` with the MX's authserv-id, as it stands; without
      one, `<authserv-id>; none`.
-   - `ARC-Message-Signature`: `rsa-sha256`, `relaxed/relaxed`, over `From`
-     (once more than it appears, so a `From` added later breaks it),
-     `Reply-To`, `Subject`, `Date`, `To`, `Cc`, `Message-ID`, `In-Reply-To`,
-     `References`, `MIME-Version`, `Content-Type`,
-     `Content-Transfer-Encoding`, the `List-*` fields and `DKIM-Signature`.
+   - `ARC-Message-Signature`: `rsa-sha256`, `relaxed/relaxed` by default,
+     over each field of `AMS_HEADERS` the message has, as many times as it
+     has it, and `From` once more, so a `From` added later breaks it. The
+     default list is `From`, `Reply-To`, `Subject`, `Date`, `To`, `Cc`,
+     `Message-ID`, `In-Reply-To`, `References`, `MIME-Version`,
+     `Content-Type`, `Content-Transfer-Encoding`, `List-Id`,
+     `List-Unsubscribe`, `List-Unsubscribe-Post` and `DKIM-Signature`.
    - `ARC-Seal`: `rsa-sha256` with this hop's `cv`. A chain this hop found
      broken is sealed `cv=fail`, and that seal signs only its own set.
 
 The body is streamed through the hashes and never held.
+
+### AMS fields and canonicalization
+
+| Value | Variable | Default | What |
+|:---|:---|:---|:---|
+| `amsHeaders` | `AMS_HEADERS` | the list above | the fields the new `ARC-Message-Signature` signs when the message has them; comma-separated in the variable |
+| `amsCanonicalization` | `AMS_CANONICALIZATION` | `relaxed/relaxed` | its `c=`, header/body, each `relaxed` or `simple` |
+
+The milter does not start, and names the setting and its value, when the list
+has no `From`, names an `ARC-` field (the `ARC-Seal` alone covers those, RFC
+8617 section 4.1.2), names a field twice, or has an entry that is not a
+header field name, and when the canonicalization is not `relaxed` or `simple`
+on both sides of the slash. The `ARC-Seal` is always `relaxed`, as RFC 8617
+fixes it.
 
 ## When it cannot seal
 
@@ -78,8 +105,9 @@ The body is streamed through the hashes and never held.
 | The same key name has kept failing so for `DNS_TEMPFAIL_GRACE_SECONDS` (4 hours) | that signature counts as failed and the message is sealed `cv=fail`, instead of waiting in the queue to the end of its life |
 | The newest `ARC-Message-Signature` uses `simple` header canonicalization and does not check | passed on unsealed, counted as `simple_unverifiable` |
 
-All the key lookups of one message share one deadline,
-`DNS_TIMEOUT_SECONDS`. Any answer from DNS clears a name's count of
+All the DNS key lookups of one message share one deadline,
+`DNS_TIMEOUT_SECONDS`. Reading the seal key, the database query and the Vault
+decrypt, has its own, `LOOKUP_TIMEOUT_SECONDS` (10 seconds). Any answer from DNS clears a name's count of
 failures. `DNS_FAILURE_STORE` says where the first failure of each name is
 kept: `memory` (the default) in the process, so a restart or another replica
 starts the count again; `redis`, shared by the replicas and kept over
@@ -99,8 +127,7 @@ after.
 ARC defines `rsa-sha256` only, so the key is RSA. It is a row in the same
 `dkim` table as dkim-milter's keys:
 
-- `domain` is the forwarder's domain, the one dkim-milter-fwd signs with and
-  postsrsd rewrites to;
+- `domain` is the forwarder's domain, the one postsrsd rewrites to;
 - `selector` is `arc`, or after a rotation `arc-<label>` (`arc-2027`).
   dkim-milter never signs with these selectors, however new, so a DKIM
   selector may not be named so, and arc-milter refuses any other
@@ -195,6 +222,10 @@ ready, with the reason logged.
 | `SEAL_DOMAIN` | none, required: `d=` of every seal and the key row's domain |
 | `ARC_SELECTOR` | `arc` (or `arc-<label>`) |
 | `AUTHSERV_ID` | none, required: the MX's authserv-id |
+| `SEAL_ONLY_WITH_HEADER` | `X-Sieve-Redirected-From`; empty seals every message |
+| `AMS_HEADERS` | the [default list](#ams-fields-and-canonicalization) |
+| `AMS_CANONICALIZATION` | `relaxed/relaxed` |
+| `LOOKUP_TIMEOUT_SECONDS` | `10` |
 | `DNS_TIMEOUT_SECONDS` | `10` |
 | `DNS_TEMPFAIL_GRACE_SECONDS` | `14400` |
 | `DNS_FAILURE_STORE` | `memory` (or `redis`) |
@@ -220,12 +251,28 @@ ready, with the reason logged.
 
 The chart in the repository's `helm/` sets every variable above from its
 values; the chart's defaults are the code's. `sealDomain` and `authservId`
-are required; `selector`, `dnsTimeoutSeconds`, `dnsTempfailGraceSeconds`,
-`dnsFailureStore` and `redis.*` set the rest of the sealing, and `db.*`,
+are required; `selector`, `sealOnlyWithHeader`, `amsHeaders` (a YAML list),
+`amsCanonicalization`, `lookupTimeoutSeconds`, `dnsTimeoutSeconds`,
+`dnsTempfailGraceSeconds`, `dnsFailureStore` and `redis.*` set the rest of
+the sealing, and `db.*`,
 `keyDecrypt`, `keyCache.*` and `vault.*` (`vault.transitKey` defaults to
 `arc`) the key, as in [dkim-milter's chart](/relay/dkim_milter#helm-chart).
 `networkPolicy.postfix` opens the milter port to the Postfix pods named
 there; on yarilo-postfix that is relay-fwd-out alone.
+
+| Value | Default | Meaning |
+|:---|:---|:---|
+| `runAsUser`, `runAsGroup` | `65534`, `65534` | the user and group the container runs as; `runAsNonRoot` stays, so `0` does not start |
+| `livenessProbe` | `initialDelaySeconds: 5`, `periodSeconds: 15` | timing of the `/healthz` probe; path and port are fixed |
+| `readinessProbe` | `initialDelaySeconds: 3`, `periodSeconds: 10` | timing of the `/readyz` probe |
+
+::: warning
+Upgrading from 0.1.1 with `helm upgrade --reuse-values` fails: the values
+kept from the old release lack `amsHeaders`, the probes and `runAsUser`, and
+the template does not render. Pass the release's values as a file
+(`helm get values <release> -o yaml`) so the new chart's defaults fill the
+rest.
+:::
 
 ::: warning
 A NetworkPolicy is enforced only by a CNI that implements it, such as Calico,
@@ -240,7 +287,7 @@ instance, the `cv` it found and the selector, or the reason it was not.
 
 | Metric | Meaning |
 |:---|:---|
-| `arc_messages_total{result}` | `sealed`, `chain_failed`, `instance_limit`, `simple_unverifiable`, `no_key`, `tempfail_key`, `tempfail_dns`, `error` |
+| `arc_messages_total{result}` | `sealed`, `not_forwarded`, `chain_failed`, `instance_limit`, `simple_unverifiable`, `no_key`, `tempfail_key`, `tempfail_dns`, `error` |
 | `arc_chain_total{cv}` | sealed messages by the `cv` found: `none`, `pass`, `fail` |
 | `arc_dns_temporary_errors_total` | key lookups that failed for a reason other than a missing name |
 | `arc_dns_given_up_total` | of those, the ones taken as failed past the grace |

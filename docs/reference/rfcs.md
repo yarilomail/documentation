@@ -220,9 +220,9 @@ The relay milters beside [yarilo-postfix](https://github.com/yarilomail/yarilo-p
 
 | RFC | Title | State | Notes |
 |:---|:---|:---|:---|
-| [6376](https://www.rfc-editor.org/rfc/rfc6376) | DomainKeys Identified Mail (DKIM) Signatures | yes | [dkim-milter](/relay/dkim_milter) signs with the key of the `From:` domain, or the forwarder's on a redirect; `relaxed/simple` by default, header fields signed only when present and `From` oversigned, both [settings](/relay/dkim_milter#signed-header-fields) |
+| [6376](https://www.rfc-editor.org/rfc/rfc6376) | DomainKeys Identified Mail (DKIM) Signatures | yes | [dkim-milter](/relay/dkim_milter) signs with the key of the `From:` domain; a Sieve redirect carries no signature of ours, only SRS and an ARC set; `relaxed/simple` by default, header fields signed only when present and `From` oversigned, both [settings](/relay/dkim_milter#signed-header-fields) |
 | [8463](https://www.rfc-editor.org/rfc/rfc8463) | Ed25519 for DKIM | yes | dkim-milter signs with Ed25519 when the domain's key is one |
-| [8617](https://www.rfc-editor.org/rfc/rfc8617) | Authenticated Received Chain (ARC) | yes | [arc-milter](/relay/arc_milter) seals mail the forwarding relay passes on to other domains: validates the chain (§5.2), adds the next set, stops after a `cv=fail` seal (§5.1), and seals a chain it found broken `cv=fail` over its own set only (§5.1.2); `rsa-sha256` only. A temporary DNS failure delays the message, and a key name failing for 4 hours counts as failed (§5.2.1) |
+| [8617](https://www.rfc-editor.org/rfc/rfc8617) | Authenticated Received Chain (ARC) | yes | [arc-milter](/relay/arc_milter) seals mail the forwarding relay passes on to other domains: validates the chain (§5.2), adds the next set, stops after a `cv=fail` seal (§5.1), and seals a chain it found broken `cv=fail` over its own set only (§5.1.2); `rsa-sha256` only; only a redirect is sealed, and the AMS fields and canonicalization are [settings](/relay/arc_milter#ams-fields-and-canonicalization). A temporary DNS failure delays the message, and a key name failing for 4 hours counts as failed (§5.2.1) |
 | [8301](https://www.rfc-editor.org/rfc/rfc8301) | Cryptographic algorithm and key usage update to DKIM | yes | arc-milter fails a signature by an RSA key under 1024 bits and seals with none |
 
 ## Policy server
