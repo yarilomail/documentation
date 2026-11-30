@@ -214,6 +214,7 @@ with `invalidProperties` on `parentId`.
 | `jmap_max_size_upload` | `yarilo-jmap-login` on the upload path, and `yarilo-jmap` | `413` with a `limit` problem naming `maxSizeUpload` |
 | `jmap_max_objects_in_set` | `yarilo-jmap` | `requestTooLarge` for a `Foo/set` or `Email/import` over the limit, before anything is written |
 | `jmap_max_calls_in_request` | `yarilo-jmap` | `400` with a `limit` problem naming `maxCallsInRequest` |
+| `jmap_max_concurrent_requests` | `yarilo-jmap` | `429` with a `limit` problem naming `maxConcurrentRequests` for an API request, `maxConcurrentUpload` for an upload |
 
 The body cap runs in the login pod so an oversized request is refused before it
 is proxied and no backend ever reads it. The backend keeps the same cap as a
@@ -228,6 +229,13 @@ reader as it is proxied, so that client sees a broken response rather than a
 problem document. The excess never reaches a backend either way, and a client
 sending `Content-Length` - which is every real JMAP client - always gets the
 parseable answer.
+
+`jmap_max_concurrent_requests` bounds what one user has in progress, on two
+counts: API requests, over HTTP and over a WebSocket together, and uploads. A
+request takes its slot when it arrives and gives it back when it is answered,
+so the request past the limit is refused at once and can be sent again. The
+backend that serves the user keeps the count; a standalone release with several
+replicas and no director counts per pod.
 
 ---
 
@@ -530,6 +538,8 @@ The answer is `201` with `accountId`, `blobId`, `type` and `size`. This upload:
 - is kept for `jmap_upload_ttl` seconds, then removed;
 - is refused with `507` when the account's storage limit has no room for it
   together with the uploads it already holds;
+- is refused with `429` and a `limit` problem naming `maxConcurrentUpload`
+  while the user has `jmap_max_concurrent_requests` uploads in progress;
 - is visible to its own account only: another account's `blobId` is not found.
 
 Uploads are not mail. They do not count in `Quota/get` or IMAP `GETQUOTA`.
@@ -769,6 +779,10 @@ are answered in order:
   request had an `id`, `requestId`.
 - `RequestError` replaces it when the request is refused, with `type`,
   `status`, `detail` and `requestId`.
+
+A request takes a slot of `maxConcurrentRequests` beside the user's requests to
+the API endpoint (RFC 8887 §4.3.2); with none free it is answered with a `limit`
+`RequestError`.
 
 A message over `maxSizeRequest` is answered with a `limit` `RequestError`, and
 a message that is not JSON or has an unknown `@type` with `notJSON` or
