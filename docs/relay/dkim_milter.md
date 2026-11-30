@@ -90,8 +90,83 @@ yarilo-postfix runs two releases:
 
 - `dkim-milter`, `aligned`, for relay-mta, where yarilo's Submission and JMAP
   sending log in as the sending user.
-- `dkim-milter-fwd`, `any` with `SIGN_DOMAIN`, for relay-fwd-out, where only
-  relay-fwd logs in.
+- `dkim-milter-fwd`, for relay-fwd-out, where only relay-fwd logs in. It
+  either signs forwarded mail with the forwarder's domain (`any` with
+  `SIGN_DOMAIN`, below) or, with a [signing rule](#signing-rules), signs only
+  the mail yarilo writes itself and leaves redirects to ARC.
+
+## Signing rules
+
+`SIGN_RULES` decides per message whether it is signed and with which domain's
+key. It is a JSON list of rules; in the chart, `signRules` is the same list in
+YAML. Each rule has a `name` and up to three [CEL](https://cel.dev)
+expressions:
+
+| Field | Type | Default | What |
+|:---|:---|:---|:---|
+| `when` | bool | `true` | whether this rule applies to the message |
+| `sign` | bool | as without rules | whether the message is signed |
+| `key_domain` | string | as without rules | the domain whose key signs |
+
+The first rule whose `when` holds decides; a field it leaves out keeps the
+decision made without rules (`SIGN_AUTH`, `SIGN_DOMAIN`). A message no rule
+applies to is handled as without rules. The selector and key are always the
+newest row of `key_domain` in the key table; a rule never names a key.
+
+Mail without a SASL login is never signed, whatever a rule says.
+
+A rule sees the session and the header, never the body:
+
+| Variable | Type | What |
+|:---|:---|:---|
+| `headers` | map of string to list of string | each header field, by its lower-cased name, to its values in order |
+| `from_domain` | string | the domain of the first `From:` address |
+| `sasl_login` | string | the SASL login, as Postfix passes it (`{auth_authen}`) |
+| `sasl_domain` | string | the login's domain, lower-cased; empty without one |
+| `client_addr` | string | the SMTP client's address |
+| `envelope_from` | string | the envelope sender, without angle brackets |
+| `envelope_rcpt` | list of string | the envelope recipients |
+
+The relay-fwd-out signer of yarilo-postfix signs only what yarilo writes
+itself (vacation replies, notifications, reports), each with its own `From`
+domain's key; a Sieve `redirect` carries `X-Sieve-Redirected-From` and is
+left unsigned, to be sealed by [arc-milter](/relay/arc_milter):
+
+```yaml
+signRules:
+  - name: yarilo-generated
+    sign: 'sasl_login == "fwd_out@example.org" && !("x-sieve-redirected-from" in headers)'
+```
+
+A header field is whatever the client wrote. A rule that trusts one should
+also check `sasl_login`, or rely on a component that sets or removes that
+field, as yarilo does with `X-Sieve-Redirected-From`.
+
+### Checks at start
+
+The milter does not start, and names the rule and its field, when
+`SIGN_RULES` is not a JSON list of rules, when a rule has an unknown field,
+when a name is not lower-case letters, digits and hyphens or is used twice,
+when a rule has none of the three expressions, when an expression does not
+compile or gives the wrong type, and when its worst-case cost is over
+`SIGN_RULES_COST_LIMIT` (default `100000`).
+
+The worst case is estimated for the largest message Postfix lets through by
+default: a 100 KB header, 1000 recipients, 320-byte addresses. The same limit
+holds on each message.
+
+A `key_domain` set to a literal domain other than the `From` domain is logged
+at start: a signature by a domain that is neither the `From` domain nor its
+parent is valid but does not align for DMARC.
+
+### When a rule fails
+
+A rule that fails on a message (an error, a cost over the limit, a
+`key_domain` that is not a domain name) and a `key_domain` without a key row
+leave the message unsigned. Each counts in `dkim_rule_failures_total` with
+the rule's name and the reason, and in `dkim_messages_total` as
+`rule_failed` or `no_key`. A message a rule decided not to sign counts as
+`not_signed_by_rule`.
 
 ## Forwarded mail
 
@@ -273,6 +348,8 @@ with the reason logged. No key is loaded before the first message.
 | `SIGN_AUTH` | `aligned` |
 | `SIGN_DOMAIN` | none |
 | `SIGN_HOPS_BEFORE` | `0` |
+| `SIGN_RULES` | none ([signing rules](#signing-rules)) |
+| `SIGN_RULES_COST_LIMIT` | `100000` |
 | `SIGN_HEADERS`, `OMIT_HEADERS`, `OVERSIGN_HEADERS` | `*,+Message-ID,+MIME-Version,+Content-Type,+Content-Transfer-Encoding`, `*`, `From` ([signed header fields](#signed-header-fields)) |
 | `CANONICALIZATION` | `relaxed/simple` |
 | `KEY_DECRYPT` | `vault` (or `none` for PEM in the column) |
@@ -303,6 +380,7 @@ values; the chart's defaults are the code's.
 | `db.query` | the driver's default | `DKIM_SQL_QUERY` |
 | `db.maxOpenConns` | `10` | `DB_MAX_OPEN_CONNS` |
 | `signAuth`, `signDomain`, `signHopsBefore` | `aligned`, none, `0` | `SIGN_AUTH`, `SIGN_DOMAIN`, `SIGN_HOPS_BEFORE` |
+| `signRules`, `signRulesCostLimit` | none, `100000` | `SIGN_RULES` (the list as JSON), `SIGN_RULES_COST_LIMIT` |
 | `signHeaders`, `omitHeaders`, `oversignHeaders`, `canonicalization` | see [signed header fields](#signed-header-fields) | `SIGN_HEADERS`, `OMIT_HEADERS`, `OVERSIGN_HEADERS`, `CANONICALIZATION` |
 | `keyDecrypt` | `vault` | `KEY_DECRYPT` |
 | `keyCache.size`, `.ttlSeconds`, `.missTtlSeconds` | `10000`, `600`, `60` | the key cache |
@@ -336,7 +414,8 @@ selector and queue id, or the reason it was not signed.
 
 | Metric | Meaning |
 |:---|:---|
-| `dkim_messages_total{result}` | `signed`, `no_key`, `no_from`, `unauthorized`, `tempfail`, `error` |
+| `dkim_messages_total{result}` | `signed`, `no_key`, `no_from`, `unauthorized`, `not_signed_by_rule`, `rule_failed`, `tempfail`, `error` |
+| `dkim_rule_failures_total{rule,reason}` | messages a rule left unsigned: `error` (the expression failed or gave no domain name), `no_key` (`key_domain` has no key row) |
 | `dkim_keys_loaded` | domains with a key in the cache |
 | `dkim_key_cache_lookups_total{result}` | `hit`, `negative_hit`, `stale`, `miss` |
 | `dkim_key_fetch_errors_total{stage}` | `db`, `vault`, `parse` |
