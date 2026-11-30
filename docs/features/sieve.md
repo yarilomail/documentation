@@ -175,18 +175,33 @@ A reply goes only to mail addressed to the user. The user's address must be in `
 
 The reply:
 
-- comes `From` the address that matched, unless the script gives `:from`;
+- comes `From` the login or one of the user's `identity_aliases` (see [From of generated mail](#from-of-generated-mail));
 - goes `To` the sender as named in `Sender`, `Resent-From` or `From`, with the display name, else to the envelope sender;
 - has the script's `:subject`, else `Auto: ` and the message's subject (or `sieve_vacation_default_subject_template`), else `Automated reply` (or `sieve_vacation_default_subject`) when the message has none;
 - carries `In-Reply-To` and `References` from the message, so it threads under it (§5.8);
 - is `text/plain; charset=utf-8`, unless the script gives `:mime`, in which case the reason is sent as written, with its own MIME headers;
-- has the envelope sender `<>`, or the recipient with `sieve_vacation_send_from_recipient`.
+- has the envelope sender `<>`, or the recipient with `sieve_vacation_send_from_recipient`;
+- carries `X-Sieve`, `Auto-Submitted: auto-replied (vacation)`, `Precedence: bulk` and `X-Auto-Response-Suppress: All` (since 2.4.9).
 
 A line break in a script's `:subject` or `:from` becomes a space, so a script cannot add headers to the reply.
 
+### From of generated mail
+
+A vacation reply, a notification (`enotify` mailto) and a report come `From` the login or one of the user's `identity_aliases` from userdb, the same set JMAP offers as identities. Since 2.4.9:
+
+- A script's `:from` is used only when it is one of those addresses; anything else is ignored and the default applies.
+- The default is the address the message came to, and it is held to the same set. An address that is not the login or an identity alias, because `:addresses` named it or an alias of another domain led the message here, gives way to the login.
+- `sieve_from_envelope_recipient: true` also lets the default be the address the message was delivered to, the envelope recipient that routing set. It adds nothing else: `:addresses` and the original recipient never count, and a script's `:from` is held to the login and identity aliases either way. Turn it on only where every alias leads to a domain this server signs itself, since it lets mail go out as that alias.
+
+Each address set aside counts in `sieve_from_refused_total{action}`.
+
+<!-- @settings sieve.sieve_from_envelope_recipient -->
+
+Notifications and reports carry `X-Sieve` and `Auto-Submitted` (`auto-notified; owner-email="<user>"`, `auto-generated (report)`), a notification also `Precedence: bulk`, both `X-Auto-Response-Suppress: All`.
+
 ### Vacation dedup (RFC 5230 §4.5)
 
-Yarilo enforces a per-sender reply interval. It is the action's `:days` or `:seconds`, or `sieve_vacation_default_period` (7 days) when it gives none, kept between `sieve_vacation_min_period` (1 day) and `sieve_vacation_max_period` (60 days). Only an interval that is still `0` after that, which takes `sieve_vacation_min_period: 0`, records nothing, so every message is answered. The last-sent timestamp lives where the scripts live, and there is no separate vacation dict:
+Yarilo enforces a per-sender reply interval for each vacation. Without `:handle`, a vacation is its reason, `:subject`, `:from` and `:mime` as the script writes them (§4.7), so a rewritten reply answers a sender again, and a `:subject` holding a variable stays one vacation. Since 2.4.9. It is the action's `:days` or `:seconds`, or `sieve_vacation_default_period` (7 days) when it gives none, kept between `sieve_vacation_min_period` (1 day) and `sieve_vacation_max_period` (60 days). Only an interval that is still `0` after that, which takes `sieve_vacation_min_period: 0`, records nothing, so every message is answered. The last-sent timestamp lives where the scripts live, and there is no separate vacation dict:
 
 - `sieve_scripts_driver: fs` (the default): in `.yarilo.sieve-vacation` in the user's home;
 - a dict scripts driver: in that dict under `priv/sieve/vacation/<handle>/<sender>`. Dict drivers with TTL support (Redis) expire the entry automatically; other drivers use the stored timestamp for manual comparison.

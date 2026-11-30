@@ -157,7 +157,7 @@ Scripts run at delivery; `sieve_extensions` narrows the set a deployment offers.
 | [5173](https://www.rfc-editor.org/rfc/rfc5173) | `body` | yes | |
 | [5183](https://www.rfc-editor.org/rfc/rfc5183) | `environment` | yes | |
 | [5229](https://www.rfc-editor.org/rfc/rfc5229) | `variables` | yes | |
-| [5230](https://www.rfc-editor.org/rfc/rfc5230) | `vacation` | yes | |
+| [5230](https://www.rfc-editor.org/rfc/rfc5230) | `vacation` | yes | without `:handle`, a vacation is its arguments as written (§4.7); the reply comes from the login or an identity alias, `:from` likewise, since 2.4.9 |
 | [5231](https://www.rfc-editor.org/rfc/rfc5231) | `relational` | yes | |
 | [5232](https://www.rfc-editor.org/rfc/rfc5232) | `imap4flags` | yes | |
 | [5233](https://www.rfc-editor.org/rfc/rfc5233) | `subaddress` | yes | |
@@ -165,7 +165,7 @@ Scripts run at delivery; `sieve_extensions` narrows the set a deployment offers.
 | [5260](https://www.rfc-editor.org/rfc/rfc5260) | `date`, `index` | yes | |
 | [5293](https://www.rfc-editor.org/rfc/rfc5293) | `editheader` | yes | |
 | [5429](https://www.rfc-editor.org/rfc/rfc5429) | `ereject` | yes | |
-| [5435](https://www.rfc-editor.org/rfc/rfc5435) | `enotify` | yes | |
+| [5435](https://www.rfc-editor.org/rfc/rfc5435) | `enotify` | yes | mailto notifications come from the login or an identity alias and carry `Auto-Submitted: auto-notified` with `owner-email`, since 2.4.9 |
 | [5436](https://www.rfc-editor.org/rfc/rfc5436) | `mailto` notification method | yes | |
 | [5463](https://www.rfc-editor.org/rfc/rfc5463) | `ihave` | yes | |
 | [5490](https://www.rfc-editor.org/rfc/rfc5490) | `mailbox`, `mboxmetadata`, `servermetadata` | yes | |
