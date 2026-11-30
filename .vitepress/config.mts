@@ -43,8 +43,9 @@ function withSections(item: DefaultTheme.SidebarItem): DefaultTheme.SidebarItem 
   return sections.length < 2 ? item : { ...item, collapsed: true, items: sections }
 }
 
-function sidebar(groups: DefaultTheme.SidebarItem[]): DefaultTheme.SidebarItem[] {
-  return groups.map(g => ({ ...g, collapsed: false, items: g.items!.map(withSections) }))
+// The groups as the sidebar shows them: the pages alone, or each page with its sections.
+function sidebar(groups: DefaultTheme.SidebarItem[], sections: boolean): DefaultTheme.SidebarItem[] {
+  return groups.map(g => ({ ...g, collapsed: false, items: sections ? g.items!.map(withSections) : g.items }))
 }
 
 /* First H1 and first prose paragraph of a page, for the llms.txt index. */
@@ -151,7 +152,110 @@ function jsonLd(pageData: PageData, url: string, title: string, description?: st
   return { '@context': 'https://schema.org', '@graph': graph }
 }
 
+const SIDEBAR_GROUPS: DefaultTheme.SidebarItem[] = [
+  {
+    text: 'Getting Started',
+    items: [
+      { text: 'Overview', link: '/' },
+      { text: 'Installation', link: '/installation/' },
+      { text: 'DNS for a mail domain', link: '/installation/dns' },
+      { text: 'Mail client autoconfiguration', link: '/installation/autoconfig' },
+      { text: 'Mail applications', link: '/installation/clients' },
+      { text: 'Migration', link: '/installation/migration' },
+      { text: 'General Configuration', link: '/installation/general' },
+      { text: 'Deployment', link: '/installation/deployment' },
+      { text: 'Docker Compose', link: '/installation/docker_compose' },
+      { text: 'One host', link: '/installation/single_host' }
+    ]
+  },
+  {
+    text: 'Architecture',
+    items: [
+      { text: 'Overview', link: '/architecture/' },
+      { text: 'Feature coverage', link: '/architecture/parity' },
+      { text: 'Services', link: '/architecture/services' },
+      { text: 'Director', link: '/architecture/director' },
+      { text: 'Director API', link: '/architecture/director_api' },
+      { text: 'Backend API', link: '/architecture/backend_api' }
+    ]
+  },
+  {
+    text: 'Protocols',
+    items: [
+      { text: 'IMAP', link: '/protocols/imap' },
+      { text: 'POP3', link: '/protocols/pop3' },
+      { text: 'LMTP', link: '/protocols/lmtp' },
+      { text: 'Submission', link: '/protocols/submission' },
+      { text: 'JMAP', link: '/protocols/jmap' }
+    ]
+  },
+  {
+    text: 'Authentication',
+    items: [
+      { text: 'Overview', link: '/auth/' },
+      { text: 'OAuth2', link: '/auth/oauth2' },
+      { text: 'SCRAM', link: '/auth/scram' },
+      { text: 'Auth Policy', link: '/auth/policy' },
+      { text: 'wforce Integration', link: '/auth/wforce' },
+      { text: 'Master Users', link: '/auth/master_users' },
+      { text: 'Auth Penalty', link: '/auth/penalty' }
+    ]
+  },
+  {
+    text: 'Storage',
+    items: [
+      { text: 'Mailbox Storage', link: '/storage/' },
+      { text: 'mdbox Alt Storage', link: '/storage/mdbox_alt' },
+      { text: 'Mail Encryption at Rest', link: '/storage/mail_encryption' },
+      { text: 'Namespaces', link: '/storage/namespace' },
+      { text: "Other Users' Mailboxes", link: "/storage/owner_shared_ns" },
+      { text: 'Quota', link: '/storage/quota' },
+      { text: 'Dict', link: '/storage/dict' }
+    ]
+  },
+  {
+    text: 'Features',
+    items: [
+      { text: 'Sieve', link: '/features/sieve' },
+      { text: 'Full-Text Search', link: '/features/fts' },
+      { text: 'Virtual Mailboxes', link: '/features/virtual' }
+    ]
+  },
+  {
+    text: 'Mail relay',
+    items: [
+      { text: 'DKIM signing', link: '/relay/dkim_milter' },
+      { text: 'ARC sealing', link: '/relay/arc_milter' }
+    ]
+  },
+  {
+    text: 'Operations',
+    items: [
+      { text: 'yarilo-admin', link: '/operations/yarilo_admin' },
+      { text: 'Testing', link: '/operations/testing' },
+      { text: 'Smoke Tests', link: '/operations/smoke' },
+      { text: 'Security policy', link: '/operations/security' }
+    ]
+  },
+  {
+    text: 'Reference',
+    items: [
+      { text: 'All settings', link: '/reference/settings' },
+      { text: 'RFC support', link: '/reference/rfcs' }
+    ]
+  }
+]
+
+// The page as served lists the pages alone, so its HTML does not repeat every
+// other page's sections. The theme swaps in the full sidebar once it is mounted.
+const sidebarData = {
+  sidebar: sidebar(SIDEBAR_GROUPS, false),
+  sidebarSections: sidebar(SIDEBAR_GROUPS, true),
+}
+
 export default defineConfig({
+  // Site data, the sidebar included, goes to a file of its own, not into every page.
+  metaChunk: true,
   buildEnd(siteConfig) {
     buildLlmsTxt(siteConfig.srcDir, siteConfig.outDir)
   },
@@ -246,98 +350,6 @@ export default defineConfig({
       { text: 'Security', link: '/operations/security' },
       { text: 'yarilomail.org', link: 'https://yarilomail.org' }
     ],
-    sidebar: sidebar([
-      {
-        text: 'Getting Started',
-        items: [
-          { text: 'Overview', link: '/' },
-          { text: 'Installation', link: '/installation/' },
-          { text: 'DNS for a mail domain', link: '/installation/dns' },
-          { text: 'Mail client autoconfiguration', link: '/installation/autoconfig' },
-          { text: 'Mail applications', link: '/installation/clients' },
-          { text: 'Migration', link: '/installation/migration' },
-          { text: 'General Configuration', link: '/installation/general' },
-          { text: 'Deployment', link: '/installation/deployment' },
-          { text: 'Docker Compose', link: '/installation/docker_compose' },
-          { text: 'One host', link: '/installation/single_host' }
-        ]
-      },
-      {
-        text: 'Architecture',
-        items: [
-          { text: 'Overview', link: '/architecture/' },
-          { text: 'Feature coverage', link: '/architecture/parity' },
-          { text: 'Services', link: '/architecture/services' },
-          { text: 'Director', link: '/architecture/director' },
-          { text: 'Director API', link: '/architecture/director_api' },
-          { text: 'Backend API', link: '/architecture/backend_api' }
-        ]
-      },
-      {
-        text: 'Protocols',
-        items: [
-          { text: 'IMAP', link: '/protocols/imap' },
-          { text: 'POP3', link: '/protocols/pop3' },
-          { text: 'LMTP', link: '/protocols/lmtp' },
-          { text: 'Submission', link: '/protocols/submission' },
-          { text: 'JMAP', link: '/protocols/jmap' }
-        ]
-      },
-      {
-        text: 'Authentication',
-        items: [
-          { text: 'Overview', link: '/auth/' },
-          { text: 'OAuth2', link: '/auth/oauth2' },
-          { text: 'SCRAM', link: '/auth/scram' },
-          { text: 'Auth Policy', link: '/auth/policy' },
-          { text: 'wforce Integration', link: '/auth/wforce' },
-          { text: 'Master Users', link: '/auth/master_users' },
-          { text: 'Auth Penalty', link: '/auth/penalty' }
-        ]
-      },
-      {
-        text: 'Storage',
-        items: [
-          { text: 'Mailbox Storage', link: '/storage/' },
-          { text: 'mdbox Alt Storage', link: '/storage/mdbox_alt' },
-          { text: 'Mail Encryption at Rest', link: '/storage/mail_encryption' },
-          { text: 'Namespaces', link: '/storage/namespace' },
-          { text: "Other Users' Mailboxes", link: "/storage/owner_shared_ns" },
-          { text: 'Quota', link: '/storage/quota' },
-          { text: 'Dict', link: '/storage/dict' }
-        ]
-      },
-      {
-        text: 'Features',
-        items: [
-          { text: 'Sieve', link: '/features/sieve' },
-          { text: 'Full-Text Search', link: '/features/fts' },
-          { text: 'Virtual Mailboxes', link: '/features/virtual' }
-        ]
-      },
-      {
-        text: 'Mail relay',
-        items: [
-          { text: 'DKIM signing', link: '/relay/dkim_milter' },
-          { text: 'ARC sealing', link: '/relay/arc_milter' }
-        ]
-      },
-      {
-        text: 'Operations',
-        items: [
-          { text: 'yarilo-admin', link: '/operations/yarilo_admin' },
-          { text: 'Testing', link: '/operations/testing' },
-          { text: 'Smoke Tests', link: '/operations/smoke' },
-          { text: 'Security policy', link: '/operations/security' }
-        ]
-      },
-      {
-        text: 'Reference',
-        items: [
-          { text: 'All settings', link: '/reference/settings' },
-          { text: 'RFC support', link: '/reference/rfcs' }
-        ]
-      }
-    ])
+    ...sidebarData
   }
 })

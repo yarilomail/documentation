@@ -42,6 +42,9 @@ jobs:
           cp -R .vitepress/dist site/main
       - name: Check anchors
         run: node scripts/check-anchors.mjs site/main /main/
+      # The served sidebar is the list of pages; sections are added in the browser.
+      - name: Check the sidebar stays out of the HTML
+        run: node scripts/check-sidebar.mjs site/main
       - name: Check external links are nofollow
         run: node scripts/check-nofollow.mjs site/main
       - name: Check images have alt text
