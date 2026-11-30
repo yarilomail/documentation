@@ -2365,7 +2365,8 @@ protocol.jmap.jmap_max_concurrent_requests:
   default: 10
   helm: protocol.jmap.jmap_max_concurrent_requests
   description: |
-    Simultaneous API calls per session.
+    One user's API requests in progress, and separately their uploads.
+    Advertised as `maxConcurrentRequests` and `maxConcurrentUpload`.
 
 protocol.jmap.jmap_max_calls_in_request:
   type: integer
