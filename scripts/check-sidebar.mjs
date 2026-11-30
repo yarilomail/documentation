@@ -28,8 +28,16 @@ if (from < 0) {
   process.exit(1)
 }
 // The argument is one JSON string literal; find its closing quote.
+if (js[from + mark.length] !== '"') {
+  console.error(`${meta}: site data is not a JSON string literal`)
+  process.exit(1)
+}
 let end = from + mark.length + 1
-while (js[end] !== '"') end += js[end] === '\\' ? 2 : 1
+while (end < js.length && js[end] !== '"') end += js[end] === '\\' ? 2 : 1
+if (end >= js.length) {
+  console.error(`${meta}: the site data string has no closing quote`)
+  process.exit(1)
+}
 const theme = JSON.parse(JSON.parse(js.slice(from + mark.length, end + 1))).themeConfig
 
 const flat = (items) => items.flatMap((i) => [...(i.link ? [i.link] : []), ...flat(i.items ?? [])])
