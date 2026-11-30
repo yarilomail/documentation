@@ -1087,6 +1087,15 @@ sieve.sieve_redirect_duplicate_period:
   description: |
     How long a `redirect` is remembered: the same message forwarded by the same recipient to the same address within this time is not sent again, and the message stays in INBOX. `0` remembers nothing: no record is read or written. See [Redirect](#redirect).
 
+sieve.sieve_from_envelope_recipient:
+  type: boolean
+  default: false
+  helm: sieve.sieve_from_envelope_recipient
+  added: 2.4.9
+  see_also: [sieve.sieve_vacation_send_from_recipient]
+  description: |
+    Lets a vacation reply without `:from`, a notification and a report come from the address the message was delivered to, the envelope recipient that routing set, when that is an alias of another domain. Off: such mail comes from the login or an `identity_aliases` address, and anything else gives way to the login. `:addresses` and the original recipient never count, and a script's `:from` is held to the login and identity aliases either way. Turn it on only where every alias leads to a domain this server signs itself. See [From of generated mail](#from-of-generated-mail).
+
 sieve.sieve_max_num_scripts:
   type: integer
   default: 0
