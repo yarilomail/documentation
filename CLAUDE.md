@@ -233,9 +233,14 @@ branch. Never edit `gh-pages` by hand.
   `features`, `operations`); file names are lowercase with underscores, and
   a section's overview is its `index.md`. Sidebar groups and nav live in
   `.vitepress/config.mts` (update it when adding/renaming a page). Each
-  page's `##` headings become its collapsible sub-entries automatically;
-  `scripts/check-anchors.mjs` (run on every PR) fails on any `#anchor` link,
-  sidebar or in-page, that names no heading.
+  page's `##` headings become its collapsible sub-entries automatically.
+  They are not in a page's HTML: the served sidebar lists the pages alone,
+  and the theme adds every page's sections in the browser, so a page does
+  not repeat the headings of all the others. `scripts/check-sidebar.mjs`
+  (run on every PR) fails when sections or site data return to the HTML,
+  when the part of a page outside `<main>` passes its size limit, or when a
+  sidebar section names no heading; `scripts/check-anchors.mjs` fails on
+  any in-page `#anchor` link that names no heading.
 - Renaming or moving a published page breaks its URL in every release
   already out. Avoid it; when unavoidable, keep the old path working.
 - `site-root/` - files served from the site root, outside any version
