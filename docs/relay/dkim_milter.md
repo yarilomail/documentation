@@ -90,10 +90,9 @@ yarilo-postfix runs two releases:
 
 - `dkim-milter`, `aligned`, for relay-mta, where yarilo's Submission and JMAP
   sending log in as the sending user.
-- `dkim-milter-fwd`, for relay-fwd-out, where only relay-fwd logs in. It
-  either signs forwarded mail with the forwarder's domain (`any` with
-  `SIGN_DOMAIN`, below) or, with a [signing rule](#signing-rules), signs only
-  the mail yarilo writes itself and leaves redirects to ARC.
+- `dkim-milter-fwd`, for relay-fwd-out, where only relay-fwd logs in. A
+  [signing rule](#signing-rules) has it sign only the mail yarilo writes
+  itself and leave redirects to ARC.
 
 ## Signing rules
 
@@ -109,7 +108,7 @@ expressions:
 | `key_domain` | string | as without rules | the domain whose key signs |
 
 The first rule whose `when` holds decides; a field it leaves out keeps the
-decision made without rules (`SIGN_AUTH`, `SIGN_DOMAIN`). A message no rule
+decision made without rules (`SIGN_AUTH`). A message no rule
 applies to is handled as without rules. The selector and key are always the
 newest row of `key_domain` in the key table; a rule never names a key.
 
@@ -174,28 +173,14 @@ relay-fwd carries mail yarilo makes (vacation replies, notifications) and
 mail it passes on (a Sieve `redirect`). A redirected copy did not come from
 its author's domain, so that domain's key must not sign it.
 
-With `SIGN_DOMAIN` set, the milter tells the two apart by the `Received`
-fields Postfix passes it:
+yarilo marks a redirect with `X-Sieve-Redirected-From`, and the
+[signing rule](#signing-rules) of relay-fwd-out leaves such a message unsigned
+for [arc-milter](/relay/arc_milter) to seal; the author's own signature stays
+as it was.
 
-- `SIGN_HOPS_BEFORE` is the number of Postfix hops between yarilo and this
-  signer. A message with no more `Received` fields than that was made by
-  yarilo and is signed with its `From` domain's key.
-- A message with more was forwarded. It is signed with the key of
-  `SIGN_DOMAIN`, `d=` that domain. The author's own signature stays as it was.
-
-With relay-fwd passing mail to relay-fwd-out, which signs, the number is 1.
-Every hop added between yarilo and the signer raises it by one.
-
-`SIGN_DOMAIN` is also the SRS domain of postsrsd, so a forwarded message
-carries one domain in its envelope and its signature. That domain needs its
-own row in the key table and its own DNS records; see
-[DNS for a mail domain](/installation/dns).
-
-::: warning
-Set `SIGN_DOMAIN` only on the listener where yarilo's Sieve sender logs in.
-On a listener for mail clients, a client's own MTA adds a `Received`, and the
-user's mail would be signed with the forwarder's key.
-:::
+Since 0.1.5 the milter no longer signs forwarded mail with a domain of its
+own: `SIGN_DOMAIN` and `SIGN_HOPS_BEFORE` are gone and ignored if still set,
+and the chart has no `signDomain` or `signHopsBefore`.
 
 ## Keys
 
@@ -229,6 +214,11 @@ that one key and keeps it in an LRU cache of `KEY_CACHE_SIZE` entries.
 When the database or Vault fails, the cache keeps answering from what it
 has, past the TTLs. Only a domain the cache has never seen gets a temporary
 failure, and Postfix keeps the message and retries.
+
+One read of a key, the database query and the Vault decrypt together, has
+`LOOKUP_TIMEOUT_SECONDS` (default `10`). Past it a domain the cache does not
+hold gets that temporary failure; a background read that runs out leaves the
+cached key in place.
 
 ### Adding a domain
 
@@ -346,8 +336,6 @@ with the reason logged. No key is loaded before the first message.
 | `DB_MAX_OPEN_CONNS` | `10` |
 | `DKIM_SQL_QUERY` | the newest row of one domain, `arc` and `arc-*` left out; a query of your own must leave them out too |
 | `SIGN_AUTH` | `aligned` |
-| `SIGN_DOMAIN` | none |
-| `SIGN_HOPS_BEFORE` | `0` |
 | `SIGN_RULES` | none ([signing rules](#signing-rules)) |
 | `SIGN_RULES_COST_LIMIT` | `100000` |
 | `SIGN_HEADERS`, `OMIT_HEADERS`, `OVERSIGN_HEADERS` | `*,+Message-ID,+MIME-Version,+Content-Type,+Content-Transfer-Encoding`, `*`, `From` ([signed header fields](#signed-header-fields)) |
@@ -362,12 +350,19 @@ with the reason logged. No key is loaded before the first message.
 | `VAULT_CACERT` | none |
 | `MILTER_READ_TIMEOUT_SECONDS` | `3600` |
 | `MILTER_WRITE_TIMEOUT_SECONDS` | `60` |
+| `LOOKUP_TIMEOUT_SECONDS` | `10` |
 | `LOG_LEVEL` | none (`debug` for more) |
 
 ## Helm chart
 
 The chart in the repository's `helm/` sets every variable above from its
-values; the chart's defaults are the code's.
+values; the chart's defaults are the code's. From 0.1.5 each release of it is
+published with a cosign signature:
+
+```sh
+helm install dkim-milter oci://ghcr.io/yarilomail/charts/dkim-milter \
+  --version 0.1.5 -n mail -f my-values.yaml
+```
 
 | Value | Default | Meaning |
 |:---|:---|:---|
@@ -375,11 +370,12 @@ values; the chart's defaults are the code's.
 | `replicaCount` | `1` | stateless, any number |
 | `milterPort`, `metricsPort` | `8891`, `8081` | ports |
 | `milterReadTimeoutSeconds`, `milterWriteTimeoutSeconds` | `3600`, `60` | `MILTER_READ_TIMEOUT_SECONDS`, `MILTER_WRITE_TIMEOUT_SECONDS` |
+| `lookupTimeoutSeconds` | `10` | `LOOKUP_TIMEOUT_SECONDS` |
 | `db.driver` | `postgres` | `postgres` or `mysql` |
 | `db.dsnSecret.name`, `.key` | none, `DB_DSN` | the Secret with the DSN |
 | `db.query` | the driver's default | `DKIM_SQL_QUERY` |
 | `db.maxOpenConns` | `10` | `DB_MAX_OPEN_CONNS` |
-| `signAuth`, `signDomain`, `signHopsBefore` | `aligned`, none, `0` | `SIGN_AUTH`, `SIGN_DOMAIN`, `SIGN_HOPS_BEFORE` |
+| `signAuth` | `aligned` | `SIGN_AUTH` |
 | `signRules`, `signRulesCostLimit` | none, `100000` | `SIGN_RULES` (the list as JSON), `SIGN_RULES_COST_LIMIT` |
 | `signHeaders`, `omitHeaders`, `oversignHeaders`, `canonicalization` | see [signed header fields](#signed-header-fields) | `SIGN_HEADERS`, `OMIT_HEADERS`, `OVERSIGN_HEADERS`, `CANONICALIZATION` |
 | `keyDecrypt` | `vault` | `KEY_DECRYPT` |
