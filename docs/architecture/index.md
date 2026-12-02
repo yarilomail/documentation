@@ -395,12 +395,15 @@ that owns its mailbox (the same ring as IMAP/POP3).
 MTA ──TCP:24──► yarilo-lmtp-login
                     │ per recipient: warden CONNECT, auth session token
                     │ LOOKUP ──mTLS──► yarilo-director :9102 → backend pod
-                    │ at DATA: one connection per recipient
+                    │ at DATA: one transaction per backend, on a
+                    │ connection kept for the MTA session
                     │   ──mTLS (role lmtp-login)──► backend pod :10024
-                    │   YARILO preamble with that recipient's token
+                    │   YARILO preamble with the client address,
+                    │   each RCPT with its recipient's token
                     │
                 yarilo-lmtp (container in the co-located backend pod)
                     accepts only the lmtp-login role on :10024
+                    delivers a transaction's recipients in parallel
                     VERIFY ──mTLS──► yarilo-auth :9100
                     writes the mailbox on the mail volume
 ```
