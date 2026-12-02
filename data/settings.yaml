@@ -2615,7 +2615,7 @@ storage.mail_index_keep_idle:
 
 storage.mail_index_keep_users:
   type: integer
-  default: 256
+  default: 64
   helm: storage.mail_index_keep_users
   added: 2.4.9
   see_also: [storage.mail_index_keep_idle]
@@ -2626,7 +2626,7 @@ storage.mail_index_keep_users:
 
 storage.mail_index_keep_folders:
   type: integer
-  default: 4096
+  default: 1024
   helm: storage.mail_index_keep_folders
   added: 2.4.9
   see_also: [storage.mail_index_keep_idle]
