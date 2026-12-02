@@ -2633,7 +2633,8 @@ storage.mail_index_keep_folders:
   description: |
     How many folder indexes the kept users may hold open together, each
     process on its own; past it the user idle longest is closed. A folder
-    index holds up to two file descriptors, so this bounds them. At least 1.
+    index holds up to two file descriptors, so this bounds them. A user with
+    more folders than this is not kept at all. At least 1.
 
 storage.mail_sync_walk_memory:
   type: string
