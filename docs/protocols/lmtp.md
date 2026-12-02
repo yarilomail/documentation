@@ -20,7 +20,7 @@ yarilo's LMTP stack is split into two components:
 
 **One connection per backend per session.** The connection to a backend is opened at the first message that needs it and kept until the MTA session ends; the next message reuses it after `RSET`. Dial, TLS, preamble and `LHLO` happen once per session, not once per recipient. A connection found closed between two messages is opened again once. A connection lost inside a transaction answers `451` for every recipient it carried, and the MTA retries them.
 
-**Recipients delivered at once.** `yarilo-lmtp` delivers the recipients of one transaction in parallel, at most 8 at a time, so a message to several users on one backend takes about one delivery's time, not one per recipient.
+**Recipients delivered at once.** `yarilo-lmtp` delivers the recipients of one transaction in parallel, at most 32 at a time, so a message to several users on one backend takes about one delivery's time, not one per recipient.
 
 **Token scoping.** SESSION tokens are issued with `service=lmtp`. The `yarilo-lmtp` `PreambleListener` rejects tokens issued for any other service (imap, pop3, submission), preventing cross-service replay.
 
