@@ -127,7 +127,7 @@ after.
 ARC defines `rsa-sha256` only, so the key is RSA. It is a row in the same
 `dkim` table as dkim-milter's keys:
 
-- `domain` is the forwarder's domain, the one postsrsd rewrites to;
+- `domain` is the forwarder's domain, the one [srs-milter](/relay/srs_milter) rewrites to;
 - `selector` is `arc`, or after a rotation `arc-<label>` (`arc-2027`).
   dkim-milter never signs with these selectors, however new, so a DKIM
   selector may not be named so, and arc-milter refuses any other

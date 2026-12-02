@@ -224,6 +224,7 @@ The relay milters beside [yarilo-postfix](https://github.com/yarilomail/yarilo-p
 | [8463](https://www.rfc-editor.org/rfc/rfc8463) | Ed25519 for DKIM | yes | dkim-milter signs with Ed25519 when the domain's key is one |
 | [8617](https://www.rfc-editor.org/rfc/rfc8617) | Authenticated Received Chain (ARC) | yes | [arc-milter](/relay/arc_milter) seals mail the forwarding relay passes on to other domains: validates the chain (§5.2), adds the next set, stops after a `cv=fail` seal (§5.1), and seals a chain it found broken `cv=fail` over its own set only (§5.1.2); `rsa-sha256` only; only a redirect is sealed, and the AMS fields and canonicalization are [settings](/relay/arc_milter#ams-fields-and-canonicalization). A temporary DNS failure delays the message, and a key name failing for 4 hours counts as failed (§5.2.1) |
 | [8301](https://www.rfc-editor.org/rfc/rfc8301) | Cryptographic algorithm and key usage update to DKIM | yes | arc-milter fails a signature by an RSA key under 1024 bits and seals with none |
+| | Sender Rewriting Scheme (SRS) | yes | [srs-milter](/relay/srs_milter) rewrites the envelope sender of a redirect to another domain, `SRS0` and `SRS1` in the libsrs2 format, and turns bounces back; optionally bounds the replies and the size of what an address takes |
 
 ## Policy server
 
