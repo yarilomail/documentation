@@ -473,6 +473,21 @@ its expunges are not the rebuilt folder's.
 
 <!-- @settings storage.mail_index_log2_max_age -->
 
+### Kept between deliveries
+
+A delivery checks the recipient's quota over every folder of the account. In
+yarilo-lmtp and yarilo-quota-status a user's folder indexes stay open after
+the delivery or the check for `mail_index_keep_idle` seconds, so the next one
+finds them open instead of reading each from disk. A kept folder index proves
+itself against disk on every read and reloads what another process changed,
+as an open IMAP session does; a folder deleted or renamed meanwhile is opened
+as it is now. The kept users and the folder indexes they hold are capped, and
+the one idle longest is closed first.
+
+<!-- @settings storage.mail_index_keep_idle -->
+<!-- @settings storage.mail_index_keep_users -->
+<!-- @settings storage.mail_index_keep_folders -->
+
 ## Folding indexes before a measurement
 
 `yarctl backend index optimize <user> --all` folds every folder index of the
