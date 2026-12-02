@@ -14,7 +14,7 @@ yarilo's LMTP stack is split into two components:
 | Binary | Role |
 |:---|:---|
 | `yarilo-lmtp-login` | MTA-facing proxy. Accepts one LMTP session from the MTA, tracks each recipient in warden (`CONNECT`), issues a service-scoped SESSION token per recipient via yarilo-auth master protocol, then at DATA time runs one transaction per backend with all the recipients that backend owns, on a connection it keeps for the whole MTA session. Each recipient's token rides on its `RCPT` as the private parameter `XYARILOTOKEN`. |
-| `yarilo-lmtp` | Backend delivery. Accepts preamble connections (`YARILO\tADDR=<client ip>\n`), verifies each recipient's token with yarilo-auth (`VERIFY`, `service=lmtp` enforced) at `RCPT`, and delivers to the mailbox. No XCLIENT, no HAProxy, no direct warden access. |
+| `yarilo-lmtp` | Backend delivery. Accepts preamble connections (`YARILO\tADDR=<client ip>\n`), verifies each recipient's token with yarilo-auth at `RCPT` (`service=lmtp` enforced) and gets the recipient's userdb record in the same exchange, then delivers to the mailbox. No XCLIENT, no HAProxy, no direct warden access. |
 
 **Why per backend?** Each recipient may hash to a different backend pod (in director mode). A multi-recipient message goes to each backend once, with only the recipients that backend owns; the backends are served in parallel, and the per-recipient status codes are merged and returned to the MTA in `RCPT` order.
 
@@ -24,13 +24,26 @@ yarilo's LMTP stack is split into two components:
 
 **Token scoping.** SESSION tokens are issued with `service=lmtp`. The `yarilo-lmtp` `PreambleListener` rejects tokens issued for any other service (imap, pop3, submission), preventing cross-service replay.
 
-**Token per recipient.** A token admits exactly the recipient it was issued for: the backend requires it to belong to the user userdb returns for that `RCPT`, and retires it once the recipient is answered, on `RSET`, or when the connection ends. The issuing warden session owns that recipient's locks. `XYARILOTOKEN` is advertised and accepted on the backend's preamble listener only; an MTA never sees it. A connection that proves nothing is closed after three recipients refused for their token (`421`), or after 10 seconds with none admitted.
+**Token per recipient.** A token admits exactly the recipient it was issued for: yarilo-auth puts the recipient through `auth_username_format` and requires the token to belong to that user. Only once the token holds does it look the user up in userdb, for `service=lmtp`, and return the record with its answer: one request to yarilo-auth per recipient. The mailbox and its locks are named by the user yarilo-auth returns. A token that does not hold is refused with `550 5.7.1`, a user userdb does not know with `550 5.1.1`, and a userdb or a yarilo-auth that cannot answer gives `451 4.3.0`. The backend retires the token once the recipient is answered, on `RSET`, or when the connection ends; the tokens of a transaction are retired together. The issuing warden session owns that recipient's locks. `XYARILOTOKEN` is advertised and accepted on the backend's preamble listener only; an MTA never sees it. A connection that proves nothing is closed after three recipients refused for their token (`421`), or after 10 seconds with none admitted.
+
+A `yarilo-lmtp` newer than its yarilo-auth gets no userdb record with the token and answers `451 4.3.0` until yarilo-auth is updated; the MTA retries.
 
 The preamble and the parameter change together: a `yarilo-lmtp-login` and a `yarilo-lmtp` of different versions refuse each other's deliveries, and the MTA retries them. During a rollout this lasts until both sides run the same version.
 
 See [Services configuration](/architecture/services) for listener-level settings (`port`, `ssl_mode`).
 
 ---
+
+### Metrics
+
+| Metric | Labels | What it shows |
+|---|---|---|
+| `lmtp_rcpt_phase_seconds` | `phase` (`token`, `userdb`, `mailbox`, `rate`) | Time of each step of a `RCPT` on `yarilo-lmtp`. On a connection from `yarilo-lmtp-login`, `token` is the one exchange with yarilo-auth that also brings the userdb record, and `userdb` is not observed. |
+| `lmtp_rcpt_token_refused_total` | `reason` (`missing`, `reused`, `invalid`) | Recipients refused for their token. |
+| `lmtp_unproven_connections_closed_total` | `reason` (`refusals`, `idle`) | Connections closed for proving nothing. |
+| `lmtp_rcpt_token_retire_seconds` | | Time to retire a transaction's tokens with yarilo-auth at its end, all at once. |
+| `yarilo_auth_request_seconds` | `verb`, `result` | On yarilo-auth, wall time of a client-protocol request. `VERIFY` with the userdb record adds the results `notfound` and `userdb_error`; `CONSUME` is observed too. |
+| `yarilo_auth_master_request_seconds` | `verb` (`USER`), `result` (`ok`, `notfound`, `error`, `bad_request`) | On yarilo-auth, the time a master-protocol `USER` takes on the server, the userdb lookup included. |
 
 ## `protocol.lmtp`
 
