@@ -469,7 +469,7 @@ the data plane between a login proxy and a backend pod included. Which role each
 | `yarilo-imap/pop3/submission/managesieve/lmtp` | `yarilo-auth` | mTLS TCP :9100 | TAB-delimited VERIFY(token, user=) - token + username binding check → userdb fields |
 | `yarilo-imap/pop3/submission/lmtp/managesieve/jmap` | `yarilo-dict` | mTLS TCP :9107 | TAB-delimited dict verbs, the dict named on the wire (`pkg/dict/proxy`) - engines live only in the service |
 | `yarilo-fts`, `yarilo-quota-status` | `yarilo-auth` | mTLS TCP :9102 (master) | TAB-delimited USER - **userdb lookup** for callers that hold no session token |
-| `yarilo-lmtp-login` | backend pod (lmtp) | mTLS TCP :10024 | YARILO preamble per recipient, then raw LMTP bytes |
+| `yarilo-lmtp-login` | backend pod (lmtp) | mTLS TCP :10024 | YARILO preamble with the client address, then LMTP; each `RCPT` carries its recipient's token (`XYARILOTOKEN`) |
 | `yarilo-imap/pop3/submission/lmtp` | `yarilo-locks-<tag>` | mTLS TCP :9104 | TAB-delimited (LOCK/UNLOCK/RENEW) |
 | `yarilo-imap/pop3/submission/lmtp` | `yarilo-warden` | mTLS TCP :9101 | TAB-delimited (SESSION events) |
 

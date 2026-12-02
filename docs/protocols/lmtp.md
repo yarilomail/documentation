@@ -13,12 +13,16 @@ yarilo's LMTP stack is split into two components:
 
 | Binary | Role |
 |:---|:---|
-| `yarilo-lmtp-login` | MTA-facing proxy. Accepts one LMTP session from the MTA, tracks each recipient in warden (`CONNECT`), issues a service-scoped SESSION token per recipient via yarilo-auth master protocol, then at DATA time fans out one preamble TCP connection to `yarilo-lmtp` per recipient. |
-| `yarilo-lmtp` | Backend delivery. Accepts preamble connections (`YARILO\t...TOKEN=...\n`), verifies the token with yarilo-auth (`VERIFY`, `service=lmtp` enforced), and delivers to the mailbox. No XCLIENT, no HAProxy, no direct warden access. |
+| `yarilo-lmtp-login` | MTA-facing proxy. Accepts one LMTP session from the MTA, tracks each recipient in warden (`CONNECT`), issues a service-scoped SESSION token per recipient via yarilo-auth master protocol, then at DATA time fans out one preamble TCP connection to `yarilo-lmtp` per recipient. Each recipient's token rides on its `RCPT` as the private parameter `XYARILOTOKEN`. |
+| `yarilo-lmtp` | Backend delivery. Accepts preamble connections (`YARILO\tADDR=<client ip>\n`), verifies each recipient's token with yarilo-auth (`VERIFY`, `service=lmtp` enforced) at `RCPT`, and delivers to the mailbox. No XCLIENT, no HAProxy, no direct warden access. |
 
 **Why fan-out?** Each recipient may hash to a different backend pod (in director mode). A single multi-recipient DATA payload is split per recipient so each backend receives exactly the messages it is responsible for. Per-recipient status codes are merged and returned to the MTA.
 
 **Token scoping.** SESSION tokens are issued with `service=lmtp`. The `yarilo-lmtp` `PreambleListener` rejects tokens issued for any other service (imap, pop3, submission), preventing cross-service replay.
+
+**Token per recipient.** A token admits exactly the recipient it was issued for: the backend requires it to belong to the user userdb returns for that `RCPT`, and retires it once the recipient is answered, on `RSET`, or when the connection ends. The issuing warden session owns that recipient's locks. `XYARILOTOKEN` is advertised and accepted on the backend's preamble listener only; an MTA never sees it. A connection that proves nothing is closed after three recipients refused for their token (`421`), or after 10 seconds with none admitted.
+
+The preamble and the parameter change together: a `yarilo-lmtp-login` and a `yarilo-lmtp` of different versions refuse each other's deliveries, and the MTA retries them. During a rollout this lasts until both sides run the same version.
 
 See [Services configuration](/architecture/services) for listener-level settings (`port`, `ssl_mode`).
 
@@ -237,7 +241,7 @@ services:
     ssl_mode: no    # no | starttls | ssl
 ```
 
-The real client IP and recipient identity are carried in the YARILO preamble from `yarilo-lmtp-login`; no HAProxy or XCLIENT handling on the backend.
+The real client IP is carried in the YARILO preamble from `yarilo-lmtp-login`, and each recipient's identity in its token on `RCPT`; no HAProxy or XCLIENT handling on the backend.
 
 ---
 
