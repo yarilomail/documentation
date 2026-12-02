@@ -2597,6 +2597,45 @@ storage.mail_index_log2_max_age:
     the fold itself, which for a setting in days is close enough. `0` keeps
     none.
 
+storage.mail_index_keep_idle:
+  type: integer
+  unit: seconds
+  default: 60
+  helm: storage.mail_index_keep_idle
+  added: 2.4.9
+  see_also: [storage.mail_index_keep_users, storage.mail_index_keep_folders]
+  description: |
+    How long yarilo-lmtp and yarilo-quota-status keep a user's folder indexes
+    open after the delivery or the quota check that opened them, for the next
+    one. A delivery counts the quota over every folder of the recipient, and
+    without this it opens each of them from disk again. A kept folder index
+    checks itself against disk on every read, as an open IMAP session's does,
+    so a change another process made meanwhile is seen. `0` closes them when
+    the delivery ends.
+
+storage.mail_index_keep_users:
+  type: integer
+  default: 256
+  helm: storage.mail_index_keep_users
+  added: 2.4.9
+  see_also: [storage.mail_index_keep_idle]
+  description: |
+    How many users' indexes yarilo-lmtp and yarilo-quota-status keep open with
+    no delivery in progress, each process on its own; past it the one idle
+    longest is closed. At least 1.
+
+storage.mail_index_keep_folders:
+  type: integer
+  default: 4096
+  helm: storage.mail_index_keep_folders
+  added: 2.4.9
+  see_also: [storage.mail_index_keep_idle]
+  description: |
+    How many folder indexes the kept users may hold open together, each
+    process on its own; past it the user idle longest is closed. A folder
+    index holds up to two file descriptors, so this bounds them. A user with
+    more folders than this is not kept at all. At least 1.
+
 storage.mail_sync_walk_memory:
   type: string
   default: 64M
