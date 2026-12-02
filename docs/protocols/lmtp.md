@@ -13,12 +13,20 @@ yarilo's LMTP stack is split into two components:
 
 | Binary | Role |
 |:---|:---|
-| `yarilo-lmtp-login` | MTA-facing proxy. Accepts one LMTP session from the MTA, tracks each recipient in warden (`CONNECT`), issues a service-scoped SESSION token per recipient via yarilo-auth master protocol, then at DATA time fans out one preamble TCP connection to `yarilo-lmtp` per recipient. |
-| `yarilo-lmtp` | Backend delivery. Accepts preamble connections (`YARILO\t...TOKEN=...\n`), verifies the token with yarilo-auth (`VERIFY`, `service=lmtp` enforced), and delivers to the mailbox. No XCLIENT, no HAProxy, no direct warden access. |
+| `yarilo-lmtp-login` | MTA-facing proxy. Accepts one LMTP session from the MTA, tracks each recipient in warden (`CONNECT`), issues a service-scoped SESSION token per recipient via yarilo-auth master protocol, then at DATA time runs one transaction per backend with all the recipients that backend owns, on a connection it keeps for the whole MTA session. Each recipient's token rides on its `RCPT` as the private parameter `XYARILOTOKEN`. |
+| `yarilo-lmtp` | Backend delivery. Accepts preamble connections (`YARILO\tADDR=<client ip>\n`), verifies each recipient's token with yarilo-auth (`VERIFY`, `service=lmtp` enforced) at `RCPT`, and delivers to the mailbox. No XCLIENT, no HAProxy, no direct warden access. |
 
-**Why fan-out?** Each recipient may hash to a different backend pod (in director mode). A single multi-recipient DATA payload is split per recipient so each backend receives exactly the messages it is responsible for. Per-recipient status codes are merged and returned to the MTA.
+**Why per backend?** Each recipient may hash to a different backend pod (in director mode). A multi-recipient message goes to each backend once, with only the recipients that backend owns; the backends are served in parallel, and the per-recipient status codes are merged and returned to the MTA in `RCPT` order.
+
+**One connection per backend per session.** The connection to a backend is opened at the first message that needs it and kept until the MTA session ends; the next message reuses it after `RSET`. Dial, TLS, preamble and `LHLO` happen once per session, not once per recipient. A connection found closed between two messages is opened again once. A connection lost inside a transaction answers `451` for every recipient it carried, and the MTA retries them.
+
+**Recipients delivered at once.** `yarilo-lmtp` delivers the recipients of one transaction in parallel, at most 8 at a time, so a message to several users on one backend takes about one delivery's time, not one per recipient.
 
 **Token scoping.** SESSION tokens are issued with `service=lmtp`. The `yarilo-lmtp` `PreambleListener` rejects tokens issued for any other service (imap, pop3, submission), preventing cross-service replay.
+
+**Token per recipient.** A token admits exactly the recipient it was issued for: the backend requires it to belong to the user userdb returns for that `RCPT`, and retires it once the recipient is answered, on `RSET`, or when the connection ends. The issuing warden session owns that recipient's locks. `XYARILOTOKEN` is advertised and accepted on the backend's preamble listener only; an MTA never sees it. A connection that proves nothing is closed after three recipients refused for their token (`421`), or after 10 seconds with none admitted.
+
+The preamble and the parameter change together: a `yarilo-lmtp-login` and a `yarilo-lmtp` of different versions refuse each other's deliveries, and the MTA retries them. During a rollout this lasts until both sides run the same version.
 
 See [Services configuration](/architecture/services) for listener-level settings (`port`, `ssl_mode`).
 
@@ -212,7 +220,7 @@ protocol:
 
 ## `protocol.lmtp.proxy`
 
-`yarilo-lmtp-login` reads this section. For each recipient it opens one connection to the backend that the director's LOOKUP names (or to `backend_addr` in standalone mode). Deliveries to different backends run in parallel, and the per-recipient status codes are merged before the reply to the MTA. The backend, `yarilo-lmtp`, ignores the section.
+`yarilo-lmtp-login` reads this section. Each recipient goes to the backend that the director's LOOKUP names (or to `backend_addr` in standalone mode), over one connection per backend kept for the MTA session. Deliveries to different backends run in parallel, and the per-recipient status codes are merged before the reply to the MTA. The backend, `yarilo-lmtp`, ignores the section.
 
 <!-- @settings protocol.lmtp.proxy -->
 
@@ -237,7 +245,7 @@ services:
     ssl_mode: no    # no | starttls | ssl
 ```
 
-The real client IP and recipient identity are carried in the YARILO preamble from `yarilo-lmtp-login`; no HAProxy or XCLIENT handling on the backend.
+The real client IP is carried in the YARILO preamble from `yarilo-lmtp-login`, and each recipient's identity in its token on `RCPT`; no HAProxy or XCLIENT handling on the backend.
 
 ---
 

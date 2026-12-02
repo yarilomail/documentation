@@ -395,12 +395,15 @@ that owns its mailbox (the same ring as IMAP/POP3).
 MTA ──TCP:24──► yarilo-lmtp-login
                     │ per recipient: warden CONNECT, auth session token
                     │ LOOKUP ──mTLS──► yarilo-director :9102 → backend pod
-                    │ at DATA: one connection per recipient
+                    │ at DATA: one transaction per backend, on a
+                    │ connection kept for the MTA session
                     │   ──mTLS (role lmtp-login)──► backend pod :10024
-                    │   YARILO preamble with that recipient's token
+                    │   YARILO preamble with the client address,
+                    │   each RCPT with its recipient's token
                     │
                 yarilo-lmtp (container in the co-located backend pod)
                     accepts only the lmtp-login role on :10024
+                    delivers a transaction's recipients in parallel
                     VERIFY ──mTLS──► yarilo-auth :9100
                     writes the mailbox on the mail volume
 ```
@@ -469,7 +472,7 @@ the data plane between a login proxy and a backend pod included. Which role each
 | `yarilo-imap/pop3/submission/managesieve/lmtp` | `yarilo-auth` | mTLS TCP :9100 | TAB-delimited VERIFY(token, user=) - token + username binding check → userdb fields |
 | `yarilo-imap/pop3/submission/lmtp/managesieve/jmap` | `yarilo-dict` | mTLS TCP :9107 | TAB-delimited dict verbs, the dict named on the wire (`pkg/dict/proxy`) - engines live only in the service |
 | `yarilo-fts`, `yarilo-quota-status` | `yarilo-auth` | mTLS TCP :9102 (master) | TAB-delimited USER - **userdb lookup** for callers that hold no session token |
-| `yarilo-lmtp-login` | backend pod (lmtp) | mTLS TCP :10024 | YARILO preamble per recipient, then raw LMTP bytes |
+| `yarilo-lmtp-login` | backend pod (lmtp) | mTLS TCP :10024 | YARILO preamble with the client address, then LMTP; each `RCPT` carries its recipient's token (`XYARILOTOKEN`) |
 | `yarilo-imap/pop3/submission/lmtp` | `yarilo-locks-<tag>` | mTLS TCP :9104 | TAB-delimited (LOCK/UNLOCK/RENEW) |
 | `yarilo-imap/pop3/submission/lmtp` | `yarilo-warden` | mTLS TCP :9101 | TAB-delimited (SESSION events) |
 
