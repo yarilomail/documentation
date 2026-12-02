@@ -404,7 +404,8 @@ MTA ──TCP:24──► yarilo-lmtp-login
                 yarilo-lmtp (container in the co-located backend pod)
                     accepts only the lmtp-login role on :10024
                     delivers a transaction's recipients in parallel
-                    VERIFY ──mTLS──► yarilo-auth :9100
+                    VERIFY per RCPT ──mTLS──► yarilo-auth :9100
+                      (token check and userdb record in one exchange)
                     writes the mailbox on the mail volume
 ```
 
@@ -448,8 +449,10 @@ Rules that must never be violated:
   process multiplexes them by request id; the attempt ceiling is
   `auth_max_attempts`.
 - **VERIFY binds token to username.** `yarilo-auth` rejects with FAIL if the
-  token was not issued to that username. A verdict without a token never
-  reaches a backend.
+  token was not issued to that username, after `auth_username_format`. A
+  verdict without a token never reaches a backend. For a delivery, the same
+  VERIFY returns the recipient's userdb record once the token holds, so a
+  recipient costs one request to `yarilo-auth`.
 - **The service refuses what it cannot grant.** A distinct authzid without
   master users is a refusal, not a login as the identity that proved itself;
   a master login looks the target up in the userdb before answering and
