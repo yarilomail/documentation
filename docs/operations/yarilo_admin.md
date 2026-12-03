@@ -11,7 +11,7 @@ Unified operator CLI for yarilo. Three top-level planes:
 |:---|:---|:---|
 | `director` | `yarilo-director` `:9103` | ring, backends, per-user routing |
 | `backend` | `yarilo-backend-api` `:9105` | per-account storage state: dict, acl, quota, folder, user, index, mdbox, subscriptions, specialuse, metadata, mailbox, who, sessions, fts, warden |
-| `auth` | `yarilo-auth` master socket | auth cache, SCRAM verifiers |
+| `auth` | `yarilo-backend-api` `:9105`, which passes the request to `yarilo-auth` | auth cache flush; SCRAM verifiers are derived locally |
 
 The `director` and `backend` planes speak JSON over HTTP with Bearer-token auth; an IP allow-list can be added on top. The director API is always plain HTTP. The backend API serves HTTPS when internal TLS is on; the chart then sets `YARILO_ADMIN_TLS_*` for `yarctl`, and the `--tls-*` flags do the same by hand. See [Director API](/architecture/director_api) and [Backend API](/architecture/backend_api) for the wire references.
 
@@ -83,11 +83,11 @@ yarctl director -O json ring status
 |:---|:---|:---|:---|
 | `--url` | `$YARILO_ADMIN_URL` or `http://localhost:9103` | `director` | Director API base URL |
 | `--token` | `$YARILO_ADMIN_TOKEN` or `$DIRECTOR_API_TOKEN` | `director` | Director Bearer token |
-| `--backend-url` | `$YARILO_BACKEND_API_URL` or `http://localhost:9105` | `backend <service>` | Backend API base URL |
-| `--backend-token` | `$YARILO_BACKEND_API_TOKEN` or `$BACKEND_API_TOKEN` | `backend <service>` | Backend API Bearer token |
+| `--backend-url` | `$YARILO_BACKEND_API_URL` or `http://localhost:9105` | `backend <service>`, `auth cache` | Backend API base URL |
+| `--backend-token` | `$YARILO_BACKEND_API_TOKEN` or `$BACKEND_API_TOKEN` | `backend <service>`, `auth cache` | Backend API Bearer token |
 | `--backend-port` | `$YARILO_BACKEND_API_PORT` or `9105` | `backend <service>` | Backend API port when routing by user |
 | `--route-by-user` | `$YARILO_ADMIN_ROUTE_BY_USER` or `auto` | `backend <service>` | `auto`, `on` or `off` |
-| `--tls-cert`, `--tls-key`, `--tls-ca`, `--tls-server-name` | `$YARILO_ADMIN_TLS_*` | `backend <service>` | HTTPS to the backend API |
+| `--tls-cert`, `--tls-key`, `--tls-ca`, `--tls-server-name` | `$YARILO_ADMIN_TLS_*` | `backend <service>`, `auth cache` | HTTPS to the backend API |
 | `-O` | `human` | all | `human` or `json`; see [Output](#output) |
 
 The two URLs are separate by design: director-plane ops (ring,
@@ -818,51 +818,38 @@ yarctl auth scram-verifier [--mech sha256|sha1] [--iterations N] [--password X]
 
 `cache flush` evicts auth-cache entries matching the masks, the login answers
 and the user records alike, and prints how many it removed; **no mask flushes
-everything**. With `cache.driver: redis` the entries are removed from Redis,
-so the flush holds for every `yarilo-auth` replica. `scram-verifier` derives the verifier blob for a SQL password
-column - `{SCRAM-SHA-256}` by default. `--iterations 0` uses the library default.
+everything**. The flush goes to the backend API
+([`POST /api/backend/auth/cache/flush`](/architecture/backend_api#post-api-backend-auth-cache-flush)),
+which passes it to `yarilo-auth`; it uses the same URL, token and TLS settings
+as the `backend` plane. It works with either cache driver: with
+`cache.driver: redis` the entries are removed from Redis, so the flush holds for
+every `yarilo-auth` replica. If the flush stops part way, yarctl prints the
+reason, which says how many entries were removed, and exits non-zero; run it
+again.
 
-This plane has its own connection flags, because it speaks to the auth master
-socket rather than to an HTTP API:
-
-| Flag | Environment | Meaning |
-|:---|:---|:---|
-| `--auth-addr` | `YARILO_AUTH_ADDR` | master socket, default `localhost:9102` |
-| `--auth-cert` | `YARILO_AUTH_CERT` | mTLS client certificate |
-| `--auth-key` | `YARILO_AUTH_KEY` | mTLS client key |
-| `--auth-ca` | `YARILO_AUTH_CA` | CA bundle signing the server certificate |
-| `--tls-server-name` | `YARILO_ADMIN_TLS_SERVER_NAME` | the name in the server certificate, required with the three above: `<release>-internal` in a chart install |
-
-With none of the TLS flags set the connection is **plain TCP** - development
-and smoke tests only.
+`scram-verifier` derives the verifier blob for a SQL password column -
+`{SCRAM-SHA-256}` by default. `--iterations 0` uses the library default. It
+runs locally and connects to nothing.
 
 ```sh
 yarctl auth scram-verifier --password 'hunter2'
 ```
 
-**In a chart install there is no direct way yet.** The master listener takes
-internal mTLS and accepts client certificates of the backend, `backend-api`,
-`fts`, `jmap`, `quota-status`, `lmtp-login` and admin roles, not
-`yarilo-auth`'s own, and the chart sets none of these flags in the
-`yarilo-auth` pod. Until it does, the one way that works is a **workaround**:
-run yarctl in a backend pod with that pod's certificate. The backend
-containers are marked as the backend plane, and yarctl refuses another plane's
-commands there; the call below clears `YARILO_ADMIN_TYPE` to get past that
-guard, so use it for the flush and nothing else:
+In a chart install, run the flush in a backend pod, where yarctl is already
+set up for the backend API:
 
 ```sh
-kubectl -n <namespace> exec <release>-backend-0 -c yarilo-imap -- sh -c '
-  YARILO_ADMIN_TYPE= yarctl \
-    --auth-addr <release>-auth:9102 \
-    --auth-cert /etc/yarilo/internal-tls/tls.crt \
-    --auth-key /etc/yarilo/internal-tls/tls.key \
-    --auth-ca /etc/yarilo/internal-tls/ca.crt \
-    --tls-server-name <release>-internal \
-    auth cache flush alice@example.com'
+kubectl -n <namespace> exec <release>-backend-0 -c yarilo-imap -- \
+  yarctl auth cache flush alice@example.com
 ```
 
-It prints `3 cache entries flushed matching: [alice@example.com]`. Without
-`--tls-server-name`, yarctl stops and says the flag is required.
+It prints `3 cache entries flushed matching: [alice@example.com]`. A backend
+container serves the backend plane, and the `auth cache` commands are the one
+part of another plane it runs, because its own API serves them.
+
+**Who can flush:** anyone holding the backend API token, as for every other
+operation of that API. The API has no separate rights per operation, so one
+authenticated request can flush the whole cache.
 
 **Effect:** `cache flush` discards cached lookups; the next authentication goes
 to the userdb.
