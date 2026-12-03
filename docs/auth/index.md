@@ -664,14 +664,12 @@ Settings of `yarilo-auth` itself, under `auth:`.
 
 ### What the cache holds
 
-The auth cache keeps two kinds of answers, in one cache under one size limit:
+The auth cache keeps two kinds of answers, under one setting:
 
-- **Logins:** the passdb's verdict for a user and a password. The password is
-  kept only as a keyed digest.
+- **Logins:** the passdb's verdict for a user and a password.
 - **User records:** what the userdb returns for a user, the record a delivery
   and a login session read (home, mail location, quota rules and the other
-  userdb fields). Both lookups of an LMTP recipient, the login tier's and the
-  backend's, are answered by one entry.
+  userdb fields).
 
 | Answer | Kept for | Setting |
 |:--|:--|:--|
@@ -680,12 +678,49 @@ The auth cache keeps two kinds of answers, in one cache under one size limit:
 
 A setting of 0 stores none of that kind and reads none. With the default
 negative lifetime of 0, a user created after a refused delivery receives the
-next one at once. A user record cannot be cached apart from the logins:
+next one at once. User records cannot be cached apart from logins:
 `cache_size: "0"` turns off both, and there is no switch for one of them.
 
-When the userdb cannot answer, a user record that has expired but is still in
-the cache answers instead, and the server logs it. With no such record the
+When the userdb cannot answer, a user record that has passed its lifetime but
+is still held answers instead, and the server logs it. With no such record the
 error stands: a login fails and a delivery is deferred with `451`.
+
+### Where the cache lives: `driver`
+
+| `driver` | Where the data is | Use it when |
+|:--|:--|:--|
+| `memory` (default) | In the `yarilo-auth` process. Each replica has its own. | One `yarilo-auth` replica, with or without Redis. |
+| `redis` | In the Redis of the token store (`token.backend: redis`), one cache for every replica. | More than one replica. The chart refuses `replicas` above 1 with `memory` unless the cache is off. |
+
+Both drivers cache the same things for the same lifetimes. The only difference
+is where the data is.
+
+**What lies in Redis with `driver: redis`,** under `key_prefix` (default
+`yarilo:authcache:`):
+
+- `l:` keys: a login's verdict, its passdb fields and a digest of the
+  password.
+- `u:` keys: user records.
+- `i:<user>` and `users`: indexes the flush uses.
+
+Every key expires.
+
+**Redis holds a digest of every cached password.** The password itself is not
+there, but whoever obtains both the content of Redis and the key from the
+Secret `<release>-auth-cache-key` can try passwords against the digests on
+their own machine, offline. That is the price of one cache for logins on every
+replica. The chart generates the key and keeps it across upgrades. Replacing
+it turns every cached login into a miss, so the next login of each user goes
+to the passdb.
+
+**Size.** `cache_size` bounds the `memory` driver: the bytes it holds, with
+the least recently used dropped first. On `redis`, `cache_size` bounds
+nothing. The lifetimes and the Redis server's own `maxmemory` and eviction
+policy bound it.
+
+**When Redis does not answer,** a lookup is a miss and goes to the passdb or
+userdb. Nothing fails, and the misses are counted
+(`yarilo_auth_cache_lookups_total{result="error"}`).
 
 ### What a cached answer costs
 
@@ -701,18 +736,11 @@ Until an entry runs out or is flushed, yarilo answers from it:
 
 ### Flushing
 
-`yarctl auth cache flush [<user-mask> …]` evicts entries at once, both kinds
+`yarctl auth cache flush [<user-mask> …]` evicts entries at once, both kinds,
 for the users it names; no mask flushes everything
 ([yarctl](/operations/yarilo_admin#auth)). Run it after changing or removing a
-user, and the change takes effect on the next lookup.
-
-With several `yarilo-auth` replicas, which need `token.backend: redis`, a flush
-sent to one reaches all of them through that Redis. `yarctl` prints how many
-replicas applied it and exits non-zero when not every one confirmed, so a
-script that flushes after removing a user sees a replica that may still hold
-it. A replica that loses Redis stops answering from its cache until it has read
-the flushes it missed; if they are gone from Redis it empties its cache. An
-outage costs uncached lookups, never a stale answer.
+user; the change takes effect on the next lookup. On `redis` the flush removes
+the entries from Redis, so it holds for every replica at once.
 
 Further layers - the cross-pod penalty and an
 external policy server - are on [Auth penalty](/auth/penalty) and
@@ -740,7 +768,8 @@ keys on this page matter:
 - **Delays and cache.** `auth_max_attempts` and `internal_failure_delay_ms`
   keep their names, `auth_failure_delay` is `failure_delay`, and the cache is
   `cache.cache_size` (default `"100M"`, so the cache is on), `cache.ttl_seconds`
-  (default 1800) and `cache.negative_ttl_seconds` (default 0). From 2.4.2 a `failure_delay` or
+  (default 1800), `cache.negative_ttl_seconds` (default 0), `cache.driver`
+  (default `memory`) and `cache.key_prefix` (default `yarilo:authcache:`). From 2.4.2 a `failure_delay` or
   `internal_failure_delay_ms` of `0` reaches the config; in 2.4.1 it is
   rendered as the default.
 
