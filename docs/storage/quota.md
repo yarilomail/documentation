@@ -59,14 +59,15 @@ keep an old row until the folder's next write from an upgraded backend.
 `yarctl backend quota recalc <user>` drops the account's summary; the next
 delivery counts every folder from its index and writes every row again.
 
-**Every enforcer reads from the index** (no dict in the enforcement path):
+**Every enforcer counts the same way**: from the account's folder count summary, a folder without a row from its index (no dict in the enforcement path):
 
 | Path | How usage is read |
 |:---|:---|
-| IMAP GETQUOTA / APPEND enforcement | `session.countUsage` → sum `FolderVSize` (1 s display cache; enforcement fresh) |
+| IMAP GETQUOTA / APPEND, COPY, MOVE enforcement | `CountUsage` over the summary (1 s display cache; enforcement fresh). A folder the session changed in the current command is counted from its index until its row is written at the command's end |
 | LMTP delivery | the account's folder count summary, one file; a folder without a row is read from its index (see below) |
-| `yarilo-quota-status` (Postfix policy) | a **full mail process**: looks the recipient up in userdb through `yarilo-auth`, opens the mailbox+index → `CountUsage`, exactly like the reference's quota-status (`mail_storage_service`). **Not** a dict reader. Needs the mail PV mounted and `quota_status.auth_master_addr` set - see [quota-status actions](#quota-status-actions). |
-| `backend-api` /show, /recalc | `CountUsage`; /recalc force-rebuilds each folder's aggregate |
+| JMAP `Quota/get` | `CountUsage` over the summary |
+| `yarilo-quota-status` (Postfix policy) | a **full mail process**: looks the recipient up in userdb through `yarilo-auth`, opens the mailbox+index → `CountUsage` over the summary, exactly like the reference's quota-status (`mail_storage_service`). **Not** a dict reader. Needs the mail PV mounted and `quota_status.auth_master_addr` set - see [quota-status actions](#quota-status-actions). |
+| `backend-api` /show, /recalc | /show: `CountUsage` over the summary; /recalc force-rebuilds each folder's aggregate, answers from the indexes, and drops the summary |
 | POP3 | **nothing** - POP3 never appends, so no enforcement; DELE→expunge decrements the index aggregate automatically |
 
 ## Quota engine and IMAP QUOTA
