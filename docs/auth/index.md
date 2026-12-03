@@ -741,8 +741,8 @@ Until an entry runs out or is flushed, yarilo answers from it:
 
 `yarctl auth cache flush [<user-mask> …]` evicts entries at once, both kinds,
 for the users it names; no mask flushes everything
-([yarctl](/operations/yarilo_admin#auth)); in a chart install run it in a
-backend pod. It goes through the backend API, so anyone holding that API's
+([yarctl](/operations/yarilo_admin#auth)); in a chart install run it in the
+`yarilo-backend-api` container of a backend pod. It goes through the backend API, so anyone holding that API's
 token can flush. Run it after changing or removing a
 user; the change takes effect on the next lookup. On `redis` the flush removes
 the entries from Redis, so it holds for every replica at once. If Redis fails

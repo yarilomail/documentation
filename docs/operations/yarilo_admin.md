@@ -835,11 +835,11 @@ runs locally and connects to nothing.
 yarctl auth scram-verifier --password 'hunter2'
 ```
 
-In a chart install, run the flush in a backend pod, where yarctl is already
-set up for the backend API:
+In a chart install, run the flush in the `yarilo-backend-api` container of a
+backend pod, where yarctl is already set up for the backend API:
 
 ```sh
-kubectl -n <namespace> exec <release>-backend-0 -c yarilo-imap -- \
+kubectl -n <namespace> exec <release>-backend-0 -c yarilo-backend-api -- \
   yarctl auth cache flush alice@example.com
 ```
 
