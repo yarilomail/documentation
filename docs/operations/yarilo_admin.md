@@ -840,11 +840,15 @@ and smoke tests only.
 yarctl auth scram-verifier --password 'hunter2'
 ```
 
-**In a chart install** the master listener takes internal mTLS, and it accepts
-client certificates of the backend, `backend-api`, `fts`, `jmap`,
-`quota-status`, `lmtp-login` and admin roles, not `yarilo-auth`'s own. A
-backend pod has yarctl and such a certificate. Its containers are marked as the
-backend plane, so clear `YARILO_ADMIN_TYPE` for the call:
+**In a chart install there is no direct way yet.** The master listener takes
+internal mTLS and accepts client certificates of the backend, `backend-api`,
+`fts`, `jmap`, `quota-status`, `lmtp-login` and admin roles, not
+`yarilo-auth`'s own, and the chart sets none of these flags in the
+`yarilo-auth` pod. Until it does, the one way that works is a **workaround**:
+run yarctl in a backend pod with that pod's certificate. The backend
+containers are marked as the backend plane, and yarctl refuses another plane's
+commands there; the call below clears `YARILO_ADMIN_TYPE` to get past that
+guard, so use it for the flush and nothing else:
 
 ```sh
 kubectl -n <namespace> exec <release>-backend-0 -c yarilo-imap -- sh -c '

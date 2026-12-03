@@ -966,8 +966,9 @@ auth.cache.auth_cache_size:
   aliases: [cache_size]
   helm: components.auth.cache.cache_size
   description: |
-    Size of the in-process cache of passdb answers (`"100M"`, `"512k"`).
-    Empty or `0` disables it; the chart sets `100M`.
+    Size of the `memory` driver's cache of login answers and user records
+    (`"100M"`, `"512k"`). Empty or `0` disables the cache on either driver;
+    the chart sets `100M`. It bounds nothing on the `redis` driver.
 
 auth.cache.auth_cache_ttl:
   type: integer
@@ -976,18 +977,39 @@ auth.cache.auth_cache_ttl:
   aliases: [ttl_seconds]
   helm: components.auth.cache.ttl_seconds
   description: |
-    How long a successful answer is kept.
+    How long a successful login or a found user record is kept. `0` neither
+    stores nor reads them.
 
 auth.cache.auth_cache_negative_ttl:
   type: integer
   unit: seconds
-  default: 1800
+  default: 0
   aliases: [negative_ttl_seconds]
   helm: components.auth.cache.negative_ttl_seconds
   description: |
-    How long a failed answer is kept. Each entry carries a digest of the
-    password that produced it, so a cached failure answers only that password
-    again and cannot lock out the right one.
+    How long a failed login or a user the userdb does not know is kept. `0`,
+    the default, neither stores nor reads them, so a user created after a
+    refused delivery receives the next one at once. Each failed login carries
+    a digest of the password that produced it, so it answers only that
+    password again and cannot lock out the right one.
+
+auth.cache.driver:
+  type: string
+  default: memory
+  helm: components.auth.cache.driver
+  description: |
+    Where the cache lives: `memory`, in the yarilo-auth process, one per
+    replica; or `redis`, one cache for every replica in the token store's
+    Redis (needs `auth.token.backend: redis`, Redis 7.0 or Valkey). The chart
+    refuses more than one replica with `memory` unless the cache is off.
+
+auth.cache.key_prefix:
+  type: string
+  default: "yarilo:authcache:"
+  helm: components.auth.cache.key_prefix
+  description: |
+    Prefix of the `redis` driver's keys; two installations on one Redis need
+    different prefixes.
 
 threading.threading_enabled:
   type: boolean
