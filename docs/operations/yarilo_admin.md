@@ -816,8 +816,10 @@ yarctl auth cache flush [<user-mask> ...]
 yarctl auth scram-verifier [--mech sha256|sha1] [--iterations N] [--password X]
 ```
 
-`cache flush` evicts auth-cache entries matching the masks; **no mask flushes
-everything**. `scram-verifier` derives the verifier blob for a SQL password
+`cache flush` evicts auth-cache entries matching the masks, the login answers
+and the user records alike, and prints how many it removed; **no mask flushes
+everything**. With `cache.driver: redis` the entries are removed from Redis,
+so the flush holds for every `yarilo-auth` replica. `scram-verifier` derives the verifier blob for a SQL password
 column - `{SCRAM-SHA-256}` by default. `--iterations 0` uses the library default.
 
 This plane has its own connection flags, because it speaks to the auth master
