@@ -662,9 +662,59 @@ Settings of `yarilo-auth` itself, under `auth:`.
 
 <!-- @settings auth.auth_max_attempts auth.auth_failure_delay auth.internal_failure_delay_ms auth.cache -->
 
-A cached answer outlives a password change or a deleted user until its TTL
-runs out; `yarctl auth cache flush [<user-mask> …]` evicts entries at once
-([yarctl](/operations/yarilo_admin#auth)). Further layers - the cross-pod penalty and an
+### What the cache holds
+
+The auth cache keeps two kinds of answers, in one cache under one size limit:
+
+- **Logins:** the passdb's verdict for a user and a password. The password is
+  kept only as a keyed digest.
+- **User records:** what the userdb returns for a user, the record a delivery
+  and a login session read (home, mail location, quota rules and the other
+  userdb fields). Both lookups of an LMTP recipient, the login tier's and the
+  backend's, are answered by one entry.
+
+| Answer | Kept for | Setting |
+|:--|:--|:--|
+| A login that succeeded, a user found | `ttl_seconds` (default 1800) | `auth_cache_ttl` |
+| A wrong password, a user unknown | `negative_ttl_seconds` (default 0, not kept) | `auth_cache_negative_ttl` |
+
+A setting of 0 stores none of that kind and reads none. With the default
+negative lifetime of 0, a user created after a refused delivery receives the
+next one at once. A user record cannot be cached apart from the logins:
+`cache_size: "0"` turns off both, and there is no switch for one of them.
+
+When the userdb cannot answer, a user record that has expired but is still in
+the cache answers instead, and the server logs it. With no such record the
+error stands: a login fails and a delivery is deferred with `451`.
+
+### What a cached answer costs
+
+Until an entry runs out or is flushed, yarilo answers from it:
+
+- A changed password: the old one still logs in.
+- A changed quota rule, home, mail location or `%s` rule: deliveries and new
+  sessions still see the old value.
+- A deleted user: mail is still accepted and delivered, and a deleted mailbox
+  directory is created again by the first delivery.
+- With a negative lifetime above 0, a user created after a refused delivery is
+  still refused for that long.
+
+### Flushing
+
+`yarctl auth cache flush [<user-mask> …]` evicts entries at once, both kinds
+for the users it names; no mask flushes everything
+([yarctl](/operations/yarilo_admin#auth)). Run it after changing or removing a
+user, and the change takes effect on the next lookup.
+
+With several `yarilo-auth` replicas, which need `token.backend: redis`, a flush
+sent to one reaches all of them through that Redis. `yarctl` prints how many
+replicas applied it and exits non-zero when not every one confirmed, so a
+script that flushes after removing a user sees a replica that may still hold
+it. A replica that loses Redis stops answering from its cache until it has read
+the flushes it missed; if they are gone from Redis it empties its cache. An
+outage costs uncached lookups, never a stale answer.
+
+Further layers - the cross-pod penalty and an
 external policy server - are on [Auth penalty](/auth/penalty) and
 [Auth policy](/auth/policy).
 
@@ -690,7 +740,7 @@ keys on this page matter:
 - **Delays and cache.** `auth_max_attempts` and `internal_failure_delay_ms`
   keep their names, `auth_failure_delay` is `failure_delay`, and the cache is
   `cache.cache_size` (default `"100M"`, so the cache is on), `cache.ttl_seconds`
-  and `cache.negative_ttl_seconds`. From 2.4.2 a `failure_delay` or
+  (default 1800) and `cache.negative_ttl_seconds` (default 0). From 2.4.2 a `failure_delay` or
   `internal_failure_delay_ms` of `0` reaches the config; in 2.4.1 it is
   rendered as the default.
 
