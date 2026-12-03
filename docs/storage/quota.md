@@ -32,12 +32,39 @@ value is computed from the mailbox index.
 - `quota.CountUsage(idx, folders, limits)` sums each folder's `FolderVSize`
   aggregate - the authoritative usage. `ignore` folders are skipped.
 
+**The delivery's count reads one file per account.** Since 2.4.9 an account
+keeps a folder count summary, `yarilo-folder-counts` in its store root: one
+row per folder, holding its vsize and message count as of its last write. A
+delivery sums the rows instead of opening every folder's index. A folder
+without a row is counted from its index, and the delivery then writes its row.
+
+- A row is the folder's whole state, read from its index when written, never
+  an increment. A row that missed an update is therefore right again at the
+  folder's next write.
+- Every change to the file is made under the account's thread lock. A delivery
+  writes its rows inside the hold it already takes for the conversation
+  record; EXPUNGE, MOVE and COPY take the lock once per command.
+- A write into another owner's folder through a shared namespace drops that
+  folder's row from the owner's summary, and the owner's next delivery writes
+  it back.
+- Writes outside the mail protocols drop the whole summary: the admin API's
+  folder delete, rename and expunge, index rebuild and repair, quota recalc,
+  and `yarilo-migrate`.
+- A folder whose index holds records without a size gets no row until they are
+  filled.
+
+**A row that is behind.** A backend on an earlier release writes without
+updating the summary while a rollout is under way, so a folder it wrote to can
+keep an old row until the folder's next write from an upgraded backend.
+`yarctl backend quota recalc <user>` drops the account's summary; the next
+delivery counts every folder from its index and writes every row again.
+
 **Every enforcer reads from the index** (no dict in the enforcement path):
 
 | Path | How usage is read |
 |:---|:---|
 | IMAP GETQUOTA / APPEND enforcement | `session.countUsage` → sum `FolderVSize` (1 s display cache; enforcement fresh) |
-| LMTP delivery | opens the recipient index at delivery time → `CountUsage` |
+| LMTP delivery | the account's folder count summary, one file; a folder without a row is read from its index (see below) |
 | `yarilo-quota-status` (Postfix policy) | a **full mail process**: looks the recipient up in userdb through `yarilo-auth`, opens the mailbox+index → `CountUsage`, exactly like the reference's quota-status (`mail_storage_service`). **Not** a dict reader. Needs the mail PV mounted and `quota_status.auth_master_addr` set - see [quota-status actions](#quota-status-actions). |
 | `backend-api` /show, /recalc | `CountUsage`; /recalc force-rebuilds each folder's aggregate |
 | POP3 | **nothing** - POP3 never appends, so no enforcement; DELE→expunge decrements the index aggregate automatically |
@@ -314,6 +341,8 @@ on `yarilo-backend-api`. There is no `set` - usage is computed, not stored.
 The index self-heals on load (the O(1) validity check), so `recalc` is only
 needed to force a rebuild after suspected aggregate corruption. It reopens each
 folder, recomputes `hdr-vsize` from the per-record vsize, and returns the sum.
+It also drops the account's folder count summary, so the next delivery counts
+every folder from its index and writes the rows afresh.
 
 ### Inspecting the quota_clone mirror
 
