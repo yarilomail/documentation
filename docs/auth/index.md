@@ -695,6 +695,9 @@ error stands: a login fails and a delivery is deferred with `451`.
 Both drivers cache the same things for the same lifetimes. The only difference
 is where the data is.
 
+`driver: redis` needs Redis 7.0 or later, or Valkey: it uses `EXPIRE … NX|GT`
+and `ZADD … GT`, which earlier Redis versions do not have.
+
 **What lies in Redis with `driver: redis`,** under `key_prefix` (default
 `yarilo:authcache:`):
 
