@@ -5,7 +5,7 @@ description: "HTTP API of yarilo-backend-api for mail server administration: bea
 
 # Backend HTTP API
 
-`yarilo-backend-api` exposes the operator surface for per-account state over HTTP: dict, ACL, quota, folders, users, index, mdbox storage, messages, subscriptions, special-use, metadata, sessions and full-text search. One instance runs per backend pod in the co-located layout, or as its own Deployment otherwise.
+`yarilo-backend-api` exposes the operator surface for per-account state over HTTP: dict, ACL, quota, folders, users, index, mdbox storage, messages, subscriptions, special-use, metadata, sessions, full-text search, and the flush of `yarilo-auth`'s cache. One instance runs per backend pod in the co-located layout, or as its own Deployment otherwise.
 
 The `yarctl` CLI is a thin HTTP client over this API: every endpoint below has a `yarctl backend <family> <command>` counterpart, named under each section. See [yarctl](/operations/yarilo_admin) for the CLI itself.
 
@@ -982,6 +982,25 @@ CLI: `yarctl backend sessions kick <sess-id> [--user U] [--protocols imap,pop3,.
 The connection accounting `yarilo-warden` holds: who is connected, from where, and how the per-user and per-IP limits stand. `503` when `warden_addr` is not configured, `502` when warden fails.
 
 CLI: `yarctl backend warden dump [--output table|json]`
+
+## Auth cache
+
+### `POST /api/backend/auth/cache/flush`
+
+Evicts entries from `yarilo-auth`'s cache: login answers and user records alike. backend-api passes the flush to `yarilo-auth` over the master connection it holds (`backend_api.auth_master_addr`), so the request may go to any backend-api; it is not routed to a user's backend. It works with either cache driver; with `redis` the flush holds for every `yarilo-auth` replica.
+
+Body: `{ "masks": ["alice@example.com", "*@gone.example"] }` evicts the entries of the users matching any mask (glob: `*`, `?`). `{ "all": true }` flushes everything. A full flush must be asked for with `all`: a body without masks is refused, so a request whose masks were lost cannot empty the cache.
+
+| Status | Meaning |
+|:---|:---|
+| 200 | `{ "flushed": N }`, the entries removed |
+| 400 | neither `masks` nor `all`, only empty masks, or both together |
+| 502 | `yarilo-auth` refused the flush or it stopped part way; the error says why and how many entries were removed. Send it again |
+| 503 | `backend_api.auth_master_addr` is not configured |
+
+Anyone holding the API token can call it, as every other endpoint here; one request can flush the whole cache.
+
+CLI: `yarctl auth cache flush [<user-mask> ...]`; no mask sends `all`.
 
 ## Full-text search endpoints
 
