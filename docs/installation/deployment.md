@@ -179,6 +179,27 @@ runs backend pods (for example `crictl pull docker.io/0kaba0/yarilo:<tag>`),
 and keep free CPU and memory on those nodes for the requests of one more backend
 pod.
 
+### Upgrading to a release that changes the lock protocol
+
+Since 2.4.9 a delivery sends its folder event together with the request for the
+account's thread lock, and its threads event together with the release of that
+lock. A `yarilo-locks` from an earlier release refuses both requests. While a
+backend already runs 2.4.9 and the lock service does not:
+
+- A delivery is stored but not added to its conversation. The conversation is
+  completed when a client first asks for it.
+- The notice of the new message is not sent. A client in IDLE learns of the
+  message at its next poll.
+- Rarely, a thread lock is taken through an upgraded `yarilo-locks` pod and
+  released through one not yet upgraded. That lock stays held until its own
+  lifetime runs out. Until then, the next deliveries to the same account wait
+  for it only as long as a delivery always waits for that lock, and are then
+  stored outside their conversation as above.
+
+No message is lost or refused. All three end by themselves once every
+`yarilo-locks` pod runs the new release. To avoid them, upgrade `yarilo-locks`
+first and the backends after it.
+
 ### Backend registration and heartbeat
 
 Backends are registered in the director ring by **self-registration + heartbeat**,
