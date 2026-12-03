@@ -743,7 +743,10 @@ Until an entry runs out or is flushed, yarilo answers from it:
 for the users it names; no mask flushes everything
 ([yarctl](/operations/yarilo_admin#auth)). Run it after changing or removing a
 user; the change takes effect on the next lookup. On `redis` the flush removes
-the entries from Redis, so it holds for every replica at once.
+the entries from Redis, so it holds for every replica at once. If Redis fails
+part way, or the flush runs out of its 30 seconds, `yarctl` exits with an
+error saying the flush is incomplete and how many entries it removed; run it
+again.
 
 Further layers - the cross-pod penalty and an
 external policy server - are on [Auth penalty](/auth/penalty) and
