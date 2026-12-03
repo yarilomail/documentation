@@ -831,14 +831,38 @@ socket rather than to an HTTP API:
 | `--auth-cert` | `YARILO_AUTH_CERT` | mTLS client certificate |
 | `--auth-key` | `YARILO_AUTH_KEY` | mTLS client key |
 | `--auth-ca` | `YARILO_AUTH_CA` | CA bundle signing the server certificate |
+| `--tls-server-name` | `YARILO_ADMIN_TLS_SERVER_NAME` | the name in the server certificate, required with the three above: `<release>-internal` in a chart install |
 
 With none of the TLS flags set the connection is **plain TCP** - development
 and smoke tests only.
 
 ```sh
-yarctl auth cache flush 'alice@*'
 yarctl auth scram-verifier --password 'hunter2'
 ```
+
+**In a chart install there is no direct way yet.** The master listener takes
+internal mTLS and accepts client certificates of the backend, `backend-api`,
+`fts`, `jmap`, `quota-status`, `lmtp-login` and admin roles, not
+`yarilo-auth`'s own, and the chart sets none of these flags in the
+`yarilo-auth` pod. Until it does, the one way that works is a **workaround**:
+run yarctl in a backend pod with that pod's certificate. The backend
+containers are marked as the backend plane, and yarctl refuses another plane's
+commands there; the call below clears `YARILO_ADMIN_TYPE` to get past that
+guard, so use it for the flush and nothing else:
+
+```sh
+kubectl -n <namespace> exec <release>-backend-0 -c yarilo-imap -- sh -c '
+  YARILO_ADMIN_TYPE= yarctl \
+    --auth-addr <release>-auth:9102 \
+    --auth-cert /etc/yarilo/internal-tls/tls.crt \
+    --auth-key /etc/yarilo/internal-tls/tls.key \
+    --auth-ca /etc/yarilo/internal-tls/ca.crt \
+    --tls-server-name <release>-internal \
+    auth cache flush alice@example.com'
+```
+
+It prints `3 cache entries flushed matching: [alice@example.com]`. Without
+`--tls-server-name`, yarctl stops and says the flag is required.
 
 **Effect:** `cache flush` discards cached lookups; the next authentication goes
 to the userdb.
