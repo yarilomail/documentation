@@ -299,6 +299,31 @@ CLI: `yarctl director users kick alice@example.com`
 
 ### Domains
 
+#### `GET /api/director/domains`
+
+The live domain placements of the director that answers. Each director holds its own copy, so the response names it.
+
+```json
+{
+  "director": "yarilo-director-7d56c59ff8-2bl8b",
+  "address": "10.1.114.30:9090",
+  "domains": [
+    {"domain": "example.com", "backend": "10.0.0.2:0", "expires_in_s": 871, "seq": 42, "by": "10.1.114.31:9090"}
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `director` | Host name of the director that answered |
+| `address` | Its ring address |
+| `domain` | The domain |
+| `backend` | The backend it is placed on |
+| `expires_in_s` | Seconds until the placement lapses, unless it is used again |
+| `seq`, `by` | The order of the placement in the ring and the director that made it; the later placement wins when two disagree |
+
+CLI: `yarctl director domains list`
+
 #### `POST /api/director/domains/{domain}/move`
 
 With `assignment_policy: domain`, move a domain to another backend of the same tag. The domain is placed on the new backend around the ring, then its sessions on the old backend are kicked; its users log in again on the new one. The rebalancer moves domains the same way when the spread passes `director_domain_rebalance_percent`; this is the operator's move.

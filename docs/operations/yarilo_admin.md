@@ -289,6 +289,24 @@ yarctl director users kick alice@example.com
 
 ---
 
+### `director domains list`
+
+With `assignment_policy: domain`, show the domain placements one director holds: each domain, its backend, the seconds left before it lapses, and the director that made the placement with its sequence number. Every director keeps its own copy, so the output starts with the name and ring address of the director that answered. To compare the copies, run it against each director.
+
+```sh
+yarctl director domains list
+```
+
+```text
+director yarilo-director-7d56c59ff8-2bl8b (10.1.114.30:9090)
+DOMAIN                           BACKEND                  EXPIRES    PLACED BY
+example.com                      10.0.0.2:0               871s       10.1.114.31:9090 #42
+```
+
+A domain in use is kept on every director: sessions keep their domain's placement, and lookups that open no session, such as LMTP deliveries and JMAP requests, spread it again around the ring every half of `director_domain_expire`. A domain lapses one `director_domain_expire` after its last use.
+
+---
+
 ### `director domains move`
 
 With `assignment_policy: domain`, move a domain to another backend of its tag and kick the domain's sessions on the old one. The backend is named by its IP. Users of the domain without a live session follow at their next login: their sticky entries are not trusted once they no longer name the domain's backend.
