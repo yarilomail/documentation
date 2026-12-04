@@ -581,8 +581,23 @@ only makes teardown prompt.
 Observability for the scale-out (all always-on, no debug flag): `yarilo_warden_connect_total{result}`,
 `yarilo_warden_kick_emitted_total` / `yarilo_warden_kick_delivered_total` (different pods, proving
 cross-replica delivery under a scrape), `yarilo_warden_redis_errors_total{op}` (fail-open made visible),
-`yarilo_warden_reconcile_adjustments_total`, and `yarilo_warden_penalty_updates_total{result}`. Structured
-logs carry `pod=` so a kick can be traced across replicas directly.
+`yarilo_warden_reconcile_adjustments_total`, `yarilo_warden_penalty_updates_total{result}`, and
+`yarilo_warden_session_renewals_total{result}`. Structured logs carry `pod=` so a kick can be traced across
+replicas directly.
+
+A session lives for the warden's session TTL (90 s) unless it is renewed. Every login proxy, whether
+IMAP, POP3, JMAP or LMTP, renews each of its sessions a third of that TTL after it starts, and every
+third after that, for as long as the connection or the LMTP transaction lasts. The TTL comes from the
+warden's reply to the registration, so the proxies always renew on the warden's own clock. A connection
+let in while the warden was unreachable (`fail_open`) is registered by its first renewal after the warden
+is back. `yarilo_warden_session_renewals_total{result}` counts the renewals the proxies send:
+
+| `result` | Meaning |
+|:---|:---|
+| `ok` | The warden renewed the session. |
+| `reregistered` | The warden no longer knew the session (an outage longer than the TTL, or a connection let in fail-open), and it was registered again. |
+| `reregister_failed` | The registration again was refused, usually because the user's limit is full; the connection stays open and is tried again at the next renewal. |
+| `error` | The warden could not be reached; the next renewal tries again. |
 
 ---
 
