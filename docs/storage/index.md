@@ -256,8 +256,8 @@ one cannot serve it afterwards.
 **A folder's identity outlives its index.** `yarilo.folders`, under the control root, records the
 UIDVALIDITY each folder was created with. It lives with the mail rather than with the indexes on
 purpose: removing index files is the operator gesture for forcing a rebuild, and this must survive
-it. A folder whose index is lost is reopened with the UIDVALIDITY it always had, so clients do not
-resynchronise. `DELETE` forgets the entry - RFC 3501 §6.3.4 requires a folder created again under
+it. A maildir or sdbox folder whose index is lost is reopened with the UIDVALIDITY it always had,
+so clients do not resynchronise (mdbox differs, see below). `DELETE` forgets the entry - RFC 3501 §6.3.4 requires a folder created again under
 the same name to look new - and `RENAME` moves it. The file is append-only and folds when it grows
 past a bound. It can never stop a mailbox opening: unreadable, garbled or unwritable, the folder
 opens with the value it would have had without it.
@@ -274,9 +274,30 @@ and for a folder it knows the open fails, naming the folder and the recovery, in
 `0 EXISTS` over mail that is still there. For a folder created before the record existed there is
 no entry and the ambiguity remains: it opens as new.
 
-Recovery for mdbox is the operator storage-wide rebuild, run with that user's mailboxes stopped:
-it recomputes every map record's refcount, and under live delivery a message saved but not yet
-appended to its folder would be counted as referenced by nobody and reclaimed by the next purge.
+Recovery for mdbox is the operator storage-wide rebuild **with `restore_orphans`**, run with that
+user's mailboxes stopped: it recomputes every map record's refcount, and under live delivery a
+message saved but not yet appended to its folder would be counted as referenced by nobody and
+reclaimed by the next purge.
+
+When the whole index volume is lost (`mail_index_path` on its own volume), the storage map goes
+with it, since it lives there too. The recovery, in order:
+
+1. Stop the user's mailboxes: no delivery, no sessions.
+2. Run `yarctl backend index rebuild-storage <user> --restore-orphans`
+   (`POST /api/backend/index/rebuild-storage` with `"restore_orphans": true`).
+   - It opens each folder whose index is lost as empty, under a **new UIDVALIDITY** recorded in
+     `yarilo.folders`.
+   - It enters again in the map every message the map lost (reported as `reregistered`), one copy
+     per GUID.
+   - It files each one back into the folder its `ORIG_MAILBOX` tag names.
+3. Start the mailboxes again. Clients resynchronise those folders: mdbox keeps UIDs only in the
+   index, so the mail comes back under new UIDs, and under the old UIDVALIDITY a UID a client
+   cached would name other mail.
+
+A message moved after it was saved returns to the folder it was first saved to; flags and keywords
+are not recovered, since they lived in the index. A run without `restore_orphans` is refused for a
+folder whose index is lost, as a session's open is, rather than leaving an empty folder in its
+place.
 A per-folder rebuild is not the answer - the only thing outside the index tying a message to a
 folder is the storage trailer, which names the folder a message was *first* saved to, so it would
 file moved mail back to the wrong place.
