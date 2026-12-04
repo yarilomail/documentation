@@ -52,6 +52,12 @@ without a row is counted from its index, and the delivery then writes its row.
   and `yarilo-migrate`.
 - A folder whose index holds records without a size gets no row until they are
   filled.
+- **How long a write takes** is in `mailbox_folder_count_write_seconds{part,
+  caller}`. `part="lock_wait"` is the wait for the account's thread lock, and
+  `part="write"` is the work under it. `caller` is `flush` (the rows a command
+  changed, written at its end), `drop` (another owner's folders) or
+  `thread_hold` (a delivery's or APPEND's rows, inside the hold it already
+  takes, so with no wait of its own).
 
 **A row that is behind.** A backend on an earlier release writes without
 updating the summary while a rollout is under way, so a folder it wrote to can
