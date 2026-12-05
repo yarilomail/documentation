@@ -640,6 +640,51 @@ of that source would look them up in `yarilo_users`.
 
 ---
 
+## Offered mechanisms
+
+<!-- @settings auth.mechanisms -->
+
+`yarilo-auth` runs the SASL mechanisms, and announces the ones it runs to the
+login proxies when they connect. Each proxy offers exactly that list: the IMAP
+`AUTH=` capabilities, the POP3 `SASL` line, the Submission `AUTH` keyword, the
+ManageSieve `SASL` capability and the JMAP `WWW-Authenticate` challenge.
+
+With `auth.mechanisms` unset the list is derived: `PLAIN` and `LOGIN`, the
+SCRAM mechanisms the passdb chain can serve, and the OAuth mechanisms when
+[OAuth 2.0](/auth/oauth2) is configured.
+
+To offer only SCRAM, list it:
+
+```yaml
+auth:
+  mechanisms: [SCRAM-SHA-256]
+```
+
+This list:
+
+- offers `SCRAM-SHA-256` and, over TLS, `SCRAM-SHA-256-PLUS`;
+- refuses the IMAP `LOGIN` command and POP3 `USER`, which are password
+  logins like `PLAIN`: IMAP announces `LOGINDISABLED` and POP3 leaves `USER`
+  out of `CAPA`;
+- leaves JMAP without `Basic`.
+
+To keep passwords but drop SCRAM-SHA-1 and `LOGIN`:
+
+```yaml
+auth:
+  mechanisms: [PLAIN, SCRAM-SHA-256]
+```
+
+The server refuses to start with an unknown name, a `-PLUS` name, an empty
+list, SCRAM listed without a passdb that stores SCRAM verifiers, or an OAuth
+mechanism listed without OAuth configured. With
+`storage.mail_crypt.user_key: password` the user's password unlocks the
+mail, so the server must see it: SCRAM and OAuth cannot be listed.
+
+In the Helm chart, set `components.auth.mechanisms`.
+
+---
+
 ## The username format
 
 <!-- @settings auth.auth_username_format -->

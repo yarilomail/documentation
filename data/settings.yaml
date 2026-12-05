@@ -161,6 +161,25 @@ general.startup_dial_retries:
     Attempts to reach an external dependency, such as warden or Redis, at
     startup before the process gives up.
 
+login.login_greeting_timeout:
+  type: integer
+  unit: seconds
+  default: 10
+  helm: login.login_greeting_timeout
+  added: 2.4.9
+  see_also: [login.login_proxy_timeout, auth.mechanisms]
+  description: |
+    How long a new connection to a login proxy waits for the auth service
+    before it is greeted. The greeting offers the mechanisms the auth
+    service announces, so it waits until the proxy holds a live connection to
+    that service. Past this time the client is told the service is
+    unavailable and the connection closes: IMAP `* BYE [UNAVAILABLE]`, POP3
+    `-ERR [SYS/TEMP]`, Submission `421 4.3.2`, ManageSieve `BYE (TRYLATER)`.
+    Must be greater than `0`. Keep it at 5 seconds or more: a proxy retries
+    the auth service at most 5 seconds apart, and a shorter wait can turn
+    away a client after the service is already back. See
+    [Waiting for the auth service](/installation/general#waiting-for-the-auth-service).
+
 login.login_proxy_timeout:
   type: integer
   unit: seconds
@@ -926,6 +945,19 @@ auth.auth_max_attempts:
   description: |
     Failed authentications one IMAP or POP3 connection may make before it is
     closed. Submission closes after the first.
+
+auth.mechanisms:
+  type: list
+  helm: components.auth.mechanisms
+  added: 2.4.9
+  description: |
+    The SASL mechanisms the server offers and runs, by their protocol names:
+    `PLAIN`, `LOGIN`, `SCRAM-SHA-1`, `SCRAM-SHA-256`, `OAUTHBEARER`,
+    `XOAUTH2`. A `-PLUS` variant follows its base mechanism and is not listed
+    itself. Unset, the server offers every mechanism it can run with the
+    configured passdbs. Every protocol offers the same list, and a login with
+    a mechanism outside it is refused as unsupported. See
+    [Offered mechanisms](/auth/#offered-mechanisms).
 
 auth.auth_username_format:
   type: string

@@ -21,7 +21,7 @@ Served by `yarilo-imap`, through `yarilo-imap-login`. Extensions marked *after l
 
 | RFC | Title | State | Notes |
 |:---|:---|:---|:---|
-| [9051](https://www.rfc-editor.org/rfc/rfc9051) | IMAP4rev2 | yes | after `ENABLE IMAP4rev2`, no `RECENT` response and no `\Recent` flag; see [Recent messages](/protocols/imap#recent-messages). `LOGINDISABLED` before STARTTLS while [`auth_allow_cleartext`](/architecture/services) refuses cleartext, and always under `ssl_mode: required`. A folder opened by `EXAMINE` is read-only (§6.3.3): `STORE`, `EXPUNGE`, `UID EXPUNGE` and `MOVE` answer `NO`, `CLOSE` expunges nothing, and `FETCH BODY[]` sets no `\Seen` |
+| [9051](https://www.rfc-editor.org/rfc/rfc9051) | IMAP4rev2 | yes | after `ENABLE IMAP4rev2`, no `RECENT` response and no `\Recent` flag; see [Recent messages](/protocols/imap#recent-messages). `LOGINDISABLED` before STARTTLS while [`auth_allow_cleartext`](/architecture/services) refuses cleartext, and always under `ssl_mode: required`. A folder opened by `EXAMINE` is read-only (§6.3.3): `STORE`, `EXPUNGE`, `UID EXPUNGE` and `MOVE` answer `NO`, `CLOSE` expunges nothing, and `FETCH BODY[]` sets no `\Seen`. With the auth service unreachable past [`login_greeting_timeout`](/installation/general#waiting-for-the-auth-service), the greeting is `* BYE [UNAVAILABLE]` (§9) |
 | [3501](https://www.rfc-editor.org/rfc/rfc3501) | IMAP4rev1 | yes | `\Recent` held by the first session that selects the folder; see [Recent messages](/protocols/imap#recent-messages). `LSUB` names an unsubscribed parent of a subscription the pattern does not reach with `\Noselect` (§6.3.9). An mdbox folder filed back after a lost index takes a new UIDVALIDITY, since its UIDs went with the index (§2.3.1.1); see [Index](/storage/index) |
 | [2180](https://www.rfc-editor.org/rfc/rfc2180) | IMAP4 multi-accessed mailbox practice | partial | a `COPY` that meets a message another session expunged copies nothing and answers `NO [EXPUNGEISSUED]` (§4.4.1) |
 | [2177](https://www.rfc-editor.org/rfc/rfc2177) | IDLE | yes | |
@@ -71,7 +71,7 @@ Served by `yarilo-pop3`, through `yarilo-pop3-login`.
 
 | RFC | Title | State | Notes |
 |:---|:---|:---|:---|
-| [1939](https://www.rfc-editor.org/rfc/rfc1939) | POP3 | yes | |
+| [1939](https://www.rfc-editor.org/rfc/rfc1939) | POP3 | yes | with the auth service unreachable past [`login_greeting_timeout`](/installation/general#waiting-for-the-auth-service), the greeting is `-ERR [SYS/TEMP]`: §4 asks for a positive greeting, so this is a deviation |
 | [2449](https://www.rfc-editor.org/rfc/rfc2449) | Extension mechanism | yes | `CAPA` with `TOP`, `UIDL`, `USER`, `RESP-CODES`, `PIPELINING`; `EXPIRE` and `LOGIN-DELAY` are not advertised |
 | [2595](https://www.rfc-editor.org/rfc/rfc2595) | STLS | yes | on a listener with STARTTLS; while [`auth_allow_cleartext`](/architecture/services) refuses cleartext, `USER` and `SASL PLAIN LOGIN` leave `CAPA` until STLS |
 | [3206](https://www.rfc-editor.org/rfc/rfc3206) | SYS and AUTH response codes | yes | `AUTH-RESP-CODE` |
@@ -87,7 +87,7 @@ Served by `yarilo-submission`, through `yarilo-submission-login`, which answers 
 
 | RFC | Title | State | Notes |
 |:---|:---|:---|:---|
-| [5321](https://www.rfc-editor.org/rfc/rfc5321) | SMTP | yes | |
+| [5321](https://www.rfc-editor.org/rfc/rfc5321) | SMTP | yes | Submission: with the auth service unreachable past [`login_greeting_timeout`](/installation/general#waiting-for-the-auth-service), `421 4.3.2` in place of the greeting (§3.8), without the domain §4.2.2 writes, as the `220` greeting |
 | [6409](https://www.rfc-editor.org/rfc/rfc6409) | Message submission | yes | relayed to an external MTA |
 | [3207](https://www.rfc-editor.org/rfc/rfc3207) | STARTTLS | yes | port 587; with [`ssl_mode: required`](/architecture/services), `530 5.7.0` to every command but EHLO, STARTTLS, NOOP and QUIT before TLS (§4) |
 | [8314](https://www.rfc-editor.org/rfc/rfc8314) | Implicit TLS | yes | port 465 |
@@ -151,7 +151,7 @@ Scripts run at delivery; `sieve_extensions` narrows the set a deployment offers.
 
 | RFC | Title | State | Notes |
 |:---|:---|:---|:---|
-| [5804](https://www.rfc-editor.org/rfc/rfc5804) | ManageSieve | yes | `MAXREDIRECTS` after login, from `sieve_max_redirects`, when it is above 0 |
+| [5804](https://www.rfc-editor.org/rfc/rfc5804) | ManageSieve | yes | `MAXREDIRECTS` after login, from `sieve_max_redirects`, when it is above 0. With the auth service unreachable past [`login_greeting_timeout`](/installation/general#waiting-for-the-auth-service), `BYE (TRYLATER)` in place of the greeting (§1.2, §1.3) |
 | [5228](https://www.rfc-editor.org/rfc/rfc5228) | Sieve | yes | `fileinto`, `reject`, `envelope`, `encoded-character`; `redirect` (§4.2) keeps the envelope sender, adds `X-Sieve` and `X-Sieve-Redirected-From`, skips a message it already forwarded (`sieve_redirect_duplicate_period`) or one that loops back, since 2.4.8 |
 | [3894](https://www.rfc-editor.org/rfc/rfc3894) | `copy` | yes | |
 | [5173](https://www.rfc-editor.org/rfc/rfc5173) | `body` | yes | |
@@ -182,7 +182,7 @@ Also implemented: `regex` (draft), and the `vnd.yarilo.*` extensions. See [Sieve
 
 ## Authentication
 
-SASL mechanisms run in `yarilo-auth` and are offered by every protocol that authenticates.
+SASL mechanisms run in `yarilo-auth` and are offered by every protocol that authenticates, the same list in each; [`auth.mechanisms`](/auth/#offered-mechanisms) narrows it.
 
 | RFC | Title | State | Notes |
 |:---|:---|:---|:---|
