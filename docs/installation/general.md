@@ -253,6 +253,35 @@ login:
   login_proxy_timeout: 30
 ```
 
+## Waiting for the auth service
+
+A login proxy greets a client with the mechanisms the auth service announces,
+so it greets only while it holds a live connection to `yarilo-auth`. When the
+service is down or restarting, a new connection gets no greeting yet: it waits
+up to `login_greeting_timeout`, then gets the protocol's "unavailable" reply
+and is closed. Clients already greeted get a temporary failure on login, as
+before.
+
+<!-- @settings login.login_greeting_timeout -->
+
+The proxy notices a restarted or crashed `yarilo-auth` at once. A node that
+disappears without closing its connections, after a power or network loss, is
+noticed by TCP keepalive within about 75 seconds; until then the proxy greets
+and logins time out.
+
+The number of connections waiting at once is bounded per process by the lower
+of a quarter of the descriptor limit and an eighth of `GOMEMLIMIT`, at least
+64. A connection past the bound gets the "unavailable" reply at once.
+
+::: tip Balancers and monitoring
+A login pod stays Ready while `yarilo-auth` is down, and a TCP health check
+keeps passing: the port accepts connections. A check that reads the greeting
+gets the "unavailable" reply after `login_greeting_timeout`. Watch
+`yarilo_login_auth_waiting` (connections waiting now) and
+`yarilo_login_auth_wait_refused_total` (connections turned away, by
+`protocol` and `reason`: `timeout` or `bound`).
+:::
+
 ## `login` transient retries
 
 Read by the IMAP, POP3, Submission and ManageSieve login proxies.
