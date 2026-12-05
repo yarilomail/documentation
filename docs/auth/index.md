@@ -651,7 +651,8 @@ ManageSieve `SASL` capability and the JMAP `WWW-Authenticate` challenge.
 
 With `auth.mechanisms` unset the list is derived: `PLAIN` and `LOGIN`, the
 SCRAM mechanisms the passdb chain can serve, and the OAuth mechanisms when
-[OAuth 2.0](/auth/oauth2) is configured.
+[OAuth 2.0](/auth/oauth2) is configured. With
+`storage.mail_crypt.user_key: password` the derived list has no SCRAM.
 
 To offer only SCRAM, list it:
 
@@ -666,7 +667,10 @@ This list:
 - refuses the IMAP `LOGIN` command and POP3 `USER`, which are password
   logins like `PLAIN`: IMAP announces `LOGINDISABLED` and POP3 leaves `USER`
   out of `CAPA`;
-- leaves JMAP without `Basic`.
+- leaves no way to log in over JMAP: JMAP takes `Basic`, which is `PLAIN`,
+  and `Bearer`, which is `OAUTHBEARER`, so neither is offered and a request
+  with either gets `401` without the auth service being asked. To keep JMAP,
+  add `PLAIN`, or `OAUTHBEARER` with [OAuth 2.0](/auth/oauth2) configured.
 
 To keep passwords but drop SCRAM-SHA-1 and `LOGIN`:
 
