@@ -83,6 +83,33 @@ delivery counts every folder from its index and writes every row again.
    with `protocol.lmtp.quota_full_tempfail`), and
    the quota-status policy service. This mirrors the reference's `quota` plugin, whose
    `quota-storage.c` hooks `mail_save` - the path shared by APPEND and delivery.
+
+   **Sieve saves on delivery.** Since 2.4.9 a delivery is checked in two
+   steps. First, before the Sieve script runs, the default folder is checked:
+   a mailbox already over its quota refuses the delivery with the quota reply
+   above, and the script does not run, so no `redirect`, vacation reply or
+   notification goes out beside the refusal. This check counts the account's
+   usage once for the delivery.
+
+   Then each folder the script files the message into in the recipient's own
+   mailbox is checked against that folder's quota rule, with that usage and
+   the copies the same delivery already planned counted in, before anything is
+   written. A script naming several folders therefore never takes the account
+   past its limit, which is stricter than the reference: there each copy is
+   checked on its own and several copies of one message can cross the limit
+   together. A copy into a shared or public folder is not counted in the
+   recipient's quota and does not take the recipient's room.
+
+   When one of the script's saves is refused, nothing the script saved stays
+   and the message is kept in the default folder (INBOX, or the `+detail`
+   folder), checked against its own rule. When that folder has no room either,
+   the delivery is refused with the quota reply and the mailbox holds nothing.
+   A save that fails for another reason after its check behaves the same way:
+   the copies already written are removed first. A delivery is never answered
+   with success while no copy was stored, and never refused while a copy stays
+   behind. A `redirect` is sent when the script runs and is not repeated by
+   this fallback. [Quota warnings](#quota-warnings) fire once per delivery,
+   after its copies are written, for what was written.
 2. **IMAP QUOTA extension** (`protocol.imap.imap_quota`) - RFC 9208
    `GETQUOTA` / `GETQUOTAROOT` + the `QUOTA` capability. A **client-facing query
    only, no enforcement** (the reference's `imap_quota` plugin registers only the
