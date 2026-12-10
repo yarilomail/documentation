@@ -158,6 +158,15 @@ way to skip writing one.
 - A page's URL is permanent (Structure): a renamed page loses what it earned.
 - Internal links name their target in the link text ("See
   [Deployment](/installation/deployment)"), not "here".
+- An internal link's text says what the target section answers, in the words
+  a reader would search for ("[mail key locked without the login
+  password](/storage/mail_encryption#protecting-the-user-key)"), not only the
+  page's topic ("mail encryption"). A link into a page points at the section
+  that explains the point, not the nearest one.
+- One page never carries two links to the same URL with the same text: a
+  search engine reads the first one's text only. Two points that live in one
+  section get two different texts; points in different sections get their
+  own anchors.
 
 ### What is checked
 

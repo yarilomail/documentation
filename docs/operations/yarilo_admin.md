@@ -808,7 +808,28 @@ yarctl backend crypt job       <user>
 yarctl backend crypt cancel    <user>
 yarctl backend crypt keys
 yarctl backend crypt keygen    --type x25519|hybrid --out FILE
+yarctl backend crypt reencrypt <user> --from plain [--dry-run] [--namespace NS] [--rate N] [--detach]
+yarctl backend crypt folder-key generate <user> <folder...> [--namespace NS]
+yarctl backend crypt folder-key list     <user> [folder...] [--namespace NS]
+yarctl backend crypt folder-key export   <user> <folder> --confirm [--password-stdin] [--namespace NS]
+yarctl backend crypt folder-key drop     <user> <folder> <key> --confirm [--password-stdin] [--namespace NS]
+yarctl backend crypt user-key generate       <user> [--rewrap-folders] [--password-stdin]
+yarctl backend crypt user-key list           <user>|--all
+yarctl backend crypt user-key export         <user> --confirm [--password-stdin]
+yarctl backend crypt user-key password       <user> [--clear|--protect]
+yarctl backend crypt user-key rewrap         <user>|--all
+yarctl backend crypt user-key rewrap-folders <user> [--password-stdin]
+yarctl backend crypt shares sync <user> [--detach]
+yarctl backend crypt shares sync --all [--jobs N]
 ```
+
+The `folder-key`, `user-key` and `shares` commands work on folder keys
+(`keys: folder`). `user-key password` reads the passwords from stdin, a line
+each: the old and the new one; `--clear` only the old, `--protect` only the
+new. `--password-stdin` reads one password line, for a key under
+`user_key: password`; under that mode a command that needs the user's key and
+gets no password is refused with 409. `export` prints private keys and logs
+the key ids. `shares sync` runs as a job, like `status`.
 
 `status` and `reencrypt` run as a job on the backend-api of the user's pod and
 print a table per folder when it ends; `--detach` returns at once, and `job`
@@ -822,8 +843,9 @@ yarctl backend crypt reencrypt --all --jobs 2 --rate 100
 yarctl backend crypt status --all
 ```
 
-**Effect:** `reencrypt` rewrites message files; `status`, `keys` and `--dry-run`
-read only.
+**Effect:** `reencrypt` rewrites message files; `folder-key generate`, `drop`,
+`user-key generate`, `password`, `rewrap`, `rewrap-folders` and `shares sync`
+rewrite key files; `status`, `keys`, `list`, `export` and `--dry-run` read only.
 
 ### `auth`
 
