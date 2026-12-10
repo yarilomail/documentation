@@ -42,7 +42,7 @@ Errors come back with the matching HTTP status and a JSON body:
 |:---|:---|
 | 400 | bad request body, malformed JSON, missing required field |
 | 401 | missing or invalid bearer token |
-| 403 | client IP not in `allowed_nets` |
+| 403 | client IP not in `allowed_nets`; on `crypt/user-key/password` and the crypt routes that take a password, a wrong password |
 | 404 | the named dict, folder, user or message does not exist |
 | 409 | conflict: the folder already exists, or the change targets the owner's own rights |
 | 500 | driver or I/O error |
@@ -556,6 +556,68 @@ Rescans every folder and rewrites the stored counters - the repair for a counter
 Inspect a configured quota mirror. `list` returns `{"backends": [...]}`. `get` returns `{ "backend", "user", "storage_bytes", "storage_found", "messages", "messages_found", "malformed" }`. The mirror is advisory; `show` stays authoritative.
 
 CLI: `yarctl backend quota {show|recalc|clone list|clone get} …`
+
+
+## Mail encryption endpoints
+
+The routes behind `yarctl backend crypt`; see
+[Mail encryption at rest](/storage/mail_encryption) for what each does.
+`status`, `reencrypt` and `shares/sync` start a job on the user's backend and
+answer `202`; `GET` and `DELETE /api/backend/crypt/job` read and cancel it.
+Under `user_key: password` a route that needs the user's key takes the
+password in the request body, never in the URL or a header, or answers `409`.
+
+| Route | yarctl |
+|:---|:---|
+| `POST /api/backend/crypt/status` | `crypt status` |
+| `POST /api/backend/crypt/reencrypt` | `crypt reencrypt` |
+| `GET /api/backend/crypt/job`, `DELETE /api/backend/crypt/job` | `crypt job`, `crypt cancel` |
+| `GET /api/backend/crypt/keys` | `crypt keys` |
+| `POST /api/backend/crypt/folder-key/generate` | `crypt folder-key generate` |
+| `GET /api/backend/crypt/folder-key` | `crypt folder-key list` |
+| `POST /api/backend/crypt/folder-key/export` | `crypt folder-key export` |
+| `POST /api/backend/crypt/folder-key/drop` | `crypt folder-key drop` |
+| `POST /api/backend/crypt/user-key/generate` | `crypt user-key generate` |
+| `GET /api/backend/crypt/user-key` | `crypt user-key list` |
+| `POST /api/backend/crypt/user-key/export` | `crypt user-key export` |
+| `POST /api/backend/crypt/user-key/password` | `crypt user-key password` |
+| `POST /api/backend/crypt/user-key/rewrap` | `crypt user-key rewrap` |
+| `POST /api/backend/crypt/user-key/rewrap-folders` | `crypt user-key rewrap-folders` |
+| `POST /api/backend/crypt/shares/sync` | `crypt shares sync` |
+
+### `POST /api/backend/crypt/user-key/password`
+
+Re-wraps a user's key when their password changes under
+`user_key: password`; an operator's panel calls it with every password change.
+Neither password appears in a log line, an error text or a metric. The body
+picks the form:
+
+| Form | Body |
+|:---|:---|
+| change | `{ "user", "old", "new" }` |
+| clear: the key goes under the server key, or into the METADATA dict when none is mounted | `{ "user", "old", "clear": true }` |
+| protect: a `server` or `none` key goes under the password | `{ "user", "new" }` |
+
+```json
+{ "user": "alice@example.com", "old": "old password", "new": "new password" }
+```
+
+```json
+{ "status": "ok" }
+```
+
+| Status | Error |
+|:---|:---|
+| 400 | `send old and new to change, old with clear to clear, or new alone to protect` |
+| 403 | `the old password does not open the user's key` |
+| 409 | `<user>: the user has no key wrapped by a password` (change, clear) |
+| 409 | `<user>: the user's key is already wrapped by a password` (protect) |
+| 409 | `<user>: the user has no mail key yet` |
+| 409 | `<user>: this form needs the server key, which is not mounted` |
+| 409 | `the user's key is busy with a crypt job; try again when it ends` |
+| 500 | `the user's key was not changed` |
+
+On any error the key is as it was and still opens with the old password.
 
 
 ## User endpoints

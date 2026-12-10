@@ -37,9 +37,9 @@ Served by `yarilo-imap`, through `yarilo-imap-login`. Extensions marked *after l
 | [5182](https://www.rfc-editor.org/rfc/rfc5182) | SEARCHRES | yes | after login |
 | [5256](https://www.rfc-editor.org/rfc/rfc5256) | SORT, THREAD | yes | after login: `SORT`, `THREAD=REFERENCES`, `THREAD=ORDEREDSUBJECT` |
 | [5258](https://www.rfc-editor.org/rfc/rfc5258) | LIST-EXTENDED | yes | after login. The `SUBSCRIBED` selection implies `RETURN (SUBSCRIBED)`, so every subscribed name carries `\Subscribed` (§3.1); `RECURSIVEMATCH` gives `CHILDINFO ("SUBSCRIBED")` to every parent, subscribed or not, of a subscription the pattern does not reach (§3.5) |
-| [5464](https://www.rfc-editor.org/rfc/rfc5464) | METADATA | yes | after login, when a `metadata` dict is configured; a scope root (`/private`, `/shared`) with `DEPTH` reads the whole scope (§4.2.2) |
+| [5464](https://www.rfc-editor.org/rfc/rfc5464) | METADATA | yes | after login, when a `metadata` dict is configured; a scope root (`/private`, `/shared`) with `DEPTH` reads the whole scope (§4.2.2); deleting a mailbox removes its annotations, private and shared |
 | [5465](https://www.rfc-editor.org/rfc/rfc5465) | NOTIFY | partial | after login; annotation and metadata events are not reported |
-| [5530](https://www.rfc-editor.org/rfc/rfc5530) | IMAP response codes | partial | sent: `AUTHENTICATIONFAILED`, `CANNOT`, `CLIENTBUG`, `CORRUPTION`, `EXPUNGEISSUED`, `LIMIT`, `NONEXISTENT`, `NOPERM`, `OVERQUOTA`, `SERVERBUG`, `UNAVAILABLE`; the others are not |
+| [5530](https://www.rfc-editor.org/rfc/rfc5530) | IMAP response codes | partial | sent: `AUTHENTICATIONFAILED`, `CANNOT`, `CLIENTBUG`, `CORRUPTION`, `EXPUNGEISSUED`, `LIMIT`, `NONEXISTENT`, `NOPERM`, `OVERQUOTA`, `SERVERBUG`, `UNAVAILABLE`; the others are not. Under `user_key: password`, `UNAVAILABLE` answers a read of a body whose key is locked ([mail key locked without the login password](/storage/mail_encryption#protecting-the-user-key)) and `NOPERM` a reader without a copy of the folder's key ([folder key copies for shared folders](/storage/mail_encryption#shared-folders)) |
 | [5819](https://www.rfc-editor.org/rfc/rfc5819) | LIST-STATUS | yes | after login |
 | [6154](https://www.rfc-editor.org/rfc/rfc6154) | SPECIAL-USE, CREATE-SPECIAL-USE | yes | after login |
 | [6851](https://www.rfc-editor.org/rfc/rfc6851) | MOVE | yes | after login |
@@ -112,7 +112,7 @@ Served by `yarilo-lmtp`, through `yarilo-lmtp-login`, which answers `LHLO` itsel
 
 | RFC | Title | State | Notes |
 |:---|:---|:---|:---|
-| [2033](https://www.rfc-editor.org/rfc/rfc2033) | LMTP | yes | |
+| [2033](https://www.rfc-editor.org/rfc/rfc2033) | LMTP | yes | under `user_key: password`, a delivery to a user with no mail key yet is deferred with `451 4.2.0` ([deferred delivery before the first login](/storage/mail_encryption#protecting-the-user-key)) |
 | [6152](https://www.rfc-editor.org/rfc/rfc6152) | 8BITMIME | yes | |
 | [1870](https://www.rfc-editor.org/rfc/rfc1870) | SIZE | yes | the `quota_mail_size` limit when set |
 | [2920](https://www.rfc-editor.org/rfc/rfc2920) | PIPELINING | yes | |
