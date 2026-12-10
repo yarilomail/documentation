@@ -353,6 +353,19 @@ pipe "archive-mail" ["--folder" "inbox"];
 
 World-writable executables are refused.
 
+**When it runs.** On delivery the program runs only once the delivery is
+accepted, after the message is saved where the script says, since 2.4.9. A
+refused or failed delivery runs no program, and the sender's retry runs it
+once. A pipe without `:copy` takes the message over: when the program runs,
+the message is not kept in INBOX. When the program fails (exits non-zero or
+cannot be started) and the pipe has no `:try`, the failure is logged as an
+error, and the folders the script saved the message into and its other
+actions stand. When the script saved it nowhere, the message is kept in the
+default folder, so it is never lost. A `:try` pipe that fails is logged at
+info level and is otherwise handled the same way. On an IMAP event the
+message is already stored, and the program runs as the event's script
+finishes.
+
 **Environment variables** injected into subprocesses:
 
 | Variable | Value |
