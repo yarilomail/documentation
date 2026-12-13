@@ -54,6 +54,24 @@ Each folder's index records which messages are no longer recent. An index writte
 
 ---
 
+## Compression
+
+After login the server advertises `COMPRESS=DEFLATE` (RFC 4978) while [`compress_deflate`](#protocol.imap.compress_deflate) is on, which is the default. A client that sends `COMPRESS DEFLATE` gets everything after the tagged `OK` compressed in both directions. Compression pays on slow or metered links; on a fast one it mostly costs CPU.
+
+The work is done by `yarilo-imap-login`, not by the backend. The backend checks the command and passes it on, and the login pod answers it, compresses what it sends and decompresses what it reads:
+
+- each reply is compressed with its own earlier part as the dictionary, and the dictionary is dropped after every tagged response and whenever the backend goes quiet, so a session waiting in `IDLE` holds no compression memory;
+- decompressing the client's side holds a 32 KiB window for as long as the session is compressed;
+- a second `COMPRESS` is answered `NO [COMPRESSIONACTIVE]`, and a mechanism other than `DEFLATE` `NO`.
+
+Size `yarilo-imap-login` for the compressed sessions it carries. When its memory runs short, [`compress_memory_guard`](#protocol.imap.compress_memory_guard) answers `COMPRESS` with `NO [LIMIT]`: the session goes on uncompressed and the client may ask again later.
+
+The login pod and the backend agree on compression when the session opens. A backend from an older release does not take part, and `COMPRESS=DEFLATE` is then not advertised, so the login pods and backends of a rolling upgrade can run different versions.
+
+The login pod exports `yarilo_login_compress_sessions` (compressed sessions now), `yarilo_login_compress_refused_total` (refusals, by `reason`: `memory` or `active`) and `yarilo_login_compress_bytes_total` (bytes into the compressor and out of it to clients, by `direction`).
+
+---
+
 ## Supported IMAP extensions
 
 [Feature coverage](/architecture/parity#imap-extensions) is the exhaustive list of what the server advertises. This table explains the ones that need it.
@@ -76,6 +94,7 @@ Each folder's index records which messages are no longer recent. An index writte
 | ESEARCH | RFC 4731 | Extended SEARCH with MIN/MAX/COUNT. |
 | NOTIFY | RFC 5465 | Event-based notifications. `NOTIFY SET`/`NONE` parsed with all mailbox filters; the **selected** mailbox honours `SELECTED` / `SELECTED-DELAYED` (MessageNew / MessageExpunge / FlagChange), suppressing the unsolicited responses the client did not request (RFC 5465 §5). **Non-selected** mailbox filters (PERSONAL / INBOXES / SUBSCRIBED / SUBTREE / MAILBOXES) are watched via the `pkg/locks` event bus and their MessageNew / MessageExpunge / FlagChange activity is reported as untagged `* STATUS` (RFC 5465 §6), delivered during IDLE and before the next command's tagged response. The watched set is re-evaluated dynamically: mailboxes created, renamed or subscribed after `NOTIFY SET` join or leave the set live (via the per-user `mlist:` event key). Mailbox-level events - **MailboxName** (create / delete / rename, the last with `OLDNAME`) and **SubscriptionChange** (subscribe / unsubscribe) - are reported as untagged `* LIST` responses (RFC 5465 §5) when requested. `AnnotationChange` / metadata events are not yet reported. |
 | SPECIAL-USE | RFC 6154 | `\Sent`, `\Drafts`, `\Trash` folder flags. |
+| COMPRESS=DEFLATE | RFC 4978 | Compression after login, done by the login pod. See [Compression](#compression). |
 | ID | RFC 2971 | Server identity advertisement. Always offered before login; after login only while `imap_id_send` is non-empty. |
 | OBJECTID | RFC 8474 | Stable object identifiers: `MAILBOXID` (SELECT/EXAMINE response code + STATUS item, from the folder GUID), `EMAILID` (FETCH, from the message GUID), `THREADID` (FETCH, the conversation a message belongs to; `NIL` for accounts whose threading data has not been built yet). IDs are 32 lowercase hex chars of the 128-bit GUID; they survive RENAME. |
 | METADATA | RFC 5464 | Advertised only when a `metadata` dict is configured. Server and per-mailbox annotations (GETMETADATA / SETMETADATA). State lives in `cfg.Dicts["metadata"]` (`pkg/dict`). Keys: `priv/box/<folder_guid>/<entry>` and `shared/box/<folder_guid>/<entry>`; server-scope entries live under INBOX's GUID with a `vendor/yarilo/pvt/server/` prefix so they cannot collide with INBOX mailbox attributes. That subtree is the server's: no folder lists it at any depth, reads it by name, or writes it (`NO`). A scope root, `/private` or `/shared`, with `DEPTH 1` or `infinity` returns that scope's entries on a folder or on the server; the root holds no value, and `SETMETADATA` on it is `BAD`. |

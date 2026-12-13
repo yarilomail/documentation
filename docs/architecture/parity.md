@@ -58,7 +58,7 @@ Version: **2.4.x line** (stable), from 2.4.1. Last reviewed 2026-10-04.
 | ACL | yes | RFC 4314, enforced on every path - **off by default** (`acl.enabled`); a configuration with a shared, public or other users namespace and ACL off is refused at startup. See [Namespaces](/storage/namespace) |
 | QUOTA | yes | RFC 9208 |
 | ID | yes | RFC 2971; always offered before login, after login only while `imap_id_send` is non-empty |
-| COMPRESS | no | |
+| COMPRESS | yes | RFC 4978, `DEFLATE`, done by the login pod; see [Compression](/protocols/imap#compression) |
 | URLAUTH, CATENATE, BURL | no | RFC 4467 / RFC 4469 / RFC 4468. Until 2026-08-25 the IMAP page listed URLAUTH as supported; it never was, and the claim is removed rather than kept |
 | SEARCH=FUZZY, CONTEXT=SEARCH, CONTEXT=SORT, ESORT | no | |
 | REPLACE, SAVEDATE, PREVIEW | no | |
