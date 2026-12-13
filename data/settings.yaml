@@ -2317,6 +2317,33 @@ protocol.imap.imap_quota:
     Advertise and serve the QUOTA extension (RFC 9208). Independent of quota
     enforcement.
 
+protocol.imap.compress_deflate:
+  type: boolean
+  default: true
+  helm: protocol.imap.compress_deflate
+  added: 2.4.10
+  see_also: [protocol.imap.compress_memory_guard]
+  description: |
+    Advertise `COMPRESS=DEFLATE` (RFC 4978) after login. The client decides
+    whether to use it. The login pod does the compressing, so each compressed
+    session costs `yarilo-imap-login` CPU and memory; the backend only
+    parses the command. See [Compression](/protocols/imap#compression).
+
+protocol.imap.compress_memory_guard:
+  type: string
+  default: auto
+  values: [auto, disabled]
+  helm: protocol.imap.compress_memory_guard
+  added: 2.4.10
+  see_also: [protocol.imap.compress_deflate]
+  description: |
+    `auto`: while the memory held by `yarilo-imap-login` is above 80 % of
+    its memory limit (`GOMEMLIMIT`), the login pod answers `COMPRESS` with
+    `NO [LIMIT]`. The session goes on uncompressed and may ask again later;
+    sessions already compressed are not affected. With no memory limit set,
+    `auto` watches nothing and says so once at start. `disabled`: no guard.
+    Any other value stops the configuration from loading.
+
 protocol.imap.imap_special_use_defaults:
   type: map
   default:

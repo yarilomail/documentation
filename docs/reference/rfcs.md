@@ -42,6 +42,7 @@ Served by `yarilo-imap`, through `yarilo-imap-login`. Extensions marked *after l
 | [5530](https://www.rfc-editor.org/rfc/rfc5530) | IMAP response codes | partial | sent: `AUTHENTICATIONFAILED`, `CANNOT`, `CLIENTBUG`, `CORRUPTION`, `EXPUNGEISSUED`, `LIMIT`, `NONEXISTENT`, `NOPERM`, `OVERQUOTA`, `SERVERBUG`, `UNAVAILABLE`; the others are not. Under `user_key: password`, `UNAVAILABLE` answers a read of a body whose key is locked ([mail key locked without the login password](/storage/mail_encryption#protecting-the-user-key)) and `NOPERM` a reader without a copy of the folder's key ([folder key copies for shared folders](/storage/mail_encryption#shared-folders)) |
 | [5819](https://www.rfc-editor.org/rfc/rfc5819) | LIST-STATUS | yes | after login |
 | [6154](https://www.rfc-editor.org/rfc/rfc6154) | SPECIAL-USE, CREATE-SPECIAL-USE | yes | after login |
+| [4978](https://www.rfc-editor.org/rfc/rfc4978) | COMPRESS=DEFLATE | yes | after login, while `compress_deflate` is on (the default); done by the login pod, which answers `NO [LIMIT]` when its memory runs short. See [Compression](/protocols/imap#compression) |
 | [6851](https://www.rfc-editor.org/rfc/rfc6851) | MOVE | yes | after login |
 | [6855](https://www.rfc-editor.org/rfc/rfc6855) | UTF8=ACCEPT | yes | after login |
 | [7162](https://www.rfc-editor.org/rfc/rfc7162) | CONDSTORE, QRESYNC | yes | after login; `VANISHED` answers a state from before the folder's last log fold, see [`mail_index_log2_max_age`](/storage/index#storage.mail_index_log2_max_age) |
@@ -53,7 +54,6 @@ Served by `yarilo-imap`, through `yarilo-imap-login`. Extensions marked *after l
 | [3502](https://www.rfc-editor.org/rfc/rfc3502) | MULTIAPPEND | no | |
 | [4467](https://www.rfc-editor.org/rfc/rfc4467) | URLAUTH | no | |
 | [4469](https://www.rfc-editor.org/rfc/rfc4469) | CATENATE | no | |
-| [4978](https://www.rfc-editor.org/rfc/rfc4978) | COMPRESS=DEFLATE | no | |
 | [5255](https://www.rfc-editor.org/rfc/rfc5255) | I18NLEVEL | no | SORT and THREAD collate with `i;unicode-casemap`, but the extension is not advertised |
 | [5267](https://www.rfc-editor.org/rfc/rfc5267) | ESORT, CONTEXT=SEARCH, CONTEXT=SORT | no | |
 | [5957](https://www.rfc-editor.org/rfc/rfc5957) | SORT=DISPLAY | no | |
