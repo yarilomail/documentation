@@ -72,6 +72,20 @@ The login pod exports `yarilo_login_compress_sessions` (compressed sessions now)
 
 ---
 
+## Message preview
+
+After login the server advertises `PREVIEW` (RFC 8970). `FETCH … PREVIEW` returns up to 200 characters of plain text from the message's first text part, the same text JMAP gives as [`preview`](/protocols/jmap#preview):
+
+- in `multipart/alternative`, `text/plain` is taken before `text/html`; HTML is reduced to its text, so an HTML-only message has a preview too;
+- whitespace is collapsed, and quoted lines are used only when the message has nothing else;
+- a message with no text part gets an empty string, not `NIL`.
+
+The first `FETCH PREVIEW` of a message reads the message and stores the preview in the folder's index cache. Later ones, from IMAP or JMAP, answer from the cache.
+
+`PREVIEW (LAZY)` never reads the message. A preview that is not in the cache yet is answered `NIL`, and the client asks again without `LAZY` when it wants the text.
+
+---
+
 ## Supported IMAP extensions
 
 [Feature coverage](/architecture/parity#imap-extensions) is the exhaustive list of what the server advertises. This table explains the ones that need it.
@@ -95,6 +109,7 @@ The login pod exports `yarilo_login_compress_sessions` (compressed sessions now)
 | NOTIFY | RFC 5465 | Event-based notifications. `NOTIFY SET`/`NONE` parsed with all mailbox filters; the **selected** mailbox honours `SELECTED` / `SELECTED-DELAYED` (MessageNew / MessageExpunge / FlagChange), suppressing the unsolicited responses the client did not request (RFC 5465 §5). **Non-selected** mailbox filters (PERSONAL / INBOXES / SUBSCRIBED / SUBTREE / MAILBOXES) are watched via the `pkg/locks` event bus and their MessageNew / MessageExpunge / FlagChange activity is reported as untagged `* STATUS` (RFC 5465 §6), delivered during IDLE and before the next command's tagged response. The watched set is re-evaluated dynamically: mailboxes created, renamed or subscribed after `NOTIFY SET` join or leave the set live (via the per-user `mlist:` event key). Mailbox-level events - **MailboxName** (create / delete / rename, the last with `OLDNAME`) and **SubscriptionChange** (subscribe / unsubscribe) - are reported as untagged `* LIST` responses (RFC 5465 §5) when requested. `AnnotationChange` / metadata events are not yet reported. |
 | SPECIAL-USE | RFC 6154 | `\Sent`, `\Drafts`, `\Trash` folder flags. |
 | COMPRESS=DEFLATE | RFC 4978 | Compression after login, done by the login pod. See [Compression](#compression). |
+| PREVIEW | RFC 8970 | `FETCH PREVIEW` and `PREVIEW (LAZY)`, from the index cache once the message has been read. See [Message preview](#message-preview). |
 | ID | RFC 2971 | Server identity advertisement. Always offered before login; after login only while `imap_id_send` is non-empty. |
 | OBJECTID | RFC 8474 | Stable object identifiers: `MAILBOXID` (SELECT/EXAMINE response code + STATUS item, from the folder GUID), `EMAILID` (FETCH, from the message GUID), `THREADID` (FETCH, the conversation a message belongs to; `NIL` for accounts whose threading data has not been built yet). IDs are 32 lowercase hex chars of the 128-bit GUID; they survive RENAME. |
 | METADATA | RFC 5464 | Advertised only when a `metadata` dict is configured. Server and per-mailbox annotations (GETMETADATA / SETMETADATA). State lives in `cfg.Dicts["metadata"]` (`pkg/dict`). Keys: `priv/box/<folder_guid>/<entry>` and `shared/box/<folder_guid>/<entry>`; server-scope entries live under INBOX's GUID with a `vendor/yarilo/pvt/server/` prefix so they cannot collide with INBOX mailbox attributes. That subtree is the server's: no folder lists it at any depth, reads it by name, or writes it (`NO`). A scope root, `/private` or `/shared`, with `DEPTH 1` or `infinity` returns that scope's entries on a folder or on the server; the root holds no value, and `SETMETADATA` on it is `BAD`. |

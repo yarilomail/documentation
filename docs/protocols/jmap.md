@@ -358,6 +358,19 @@ our format is byte-compatible with that model. Uncovered properties parse
 exactly as they did before the cache existed, so nothing is slower than it
 was.
 
+### Preview
+
+`preview` is up to 200 characters of plain text from the message's first text
+part: in `multipart/alternative`, `text/plain` is taken before `text/html`.
+HTML is reduced to its text, so an HTML-only message has a preview too.
+Whitespace is collapsed, and quoted lines are used only when the message has
+nothing else. A message with no text part has an empty preview.
+
+It is the text IMAP `FETCH PREVIEW` returns for the same message (see
+[Message preview](/protocols/imap#message-preview)). `Email/get` still opens
+the message for it, and writes the preview to the index cache that IMAP
+answers from.
+
 ### Body value size
 
 `jmap_max_body_value_bytes` is the server's ceiling on one returned body value.
