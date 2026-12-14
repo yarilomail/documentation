@@ -50,9 +50,9 @@ jobs:
           check() { # path, want noindex (yes/no), want utf-8 (yes/-)
             h=$(curl -sfI "localhost:8080$1") || { echo "FAIL $1: no 200"; fail=1; return; }
             if echo "$h" | grep -qi '^x-robots-tag: noindex'; then got=yes; else got=no; fi
-            [ "$got" = "$2" ] || { echo "FAIL $1: noindex=$got, want $2"; fail=1; }
+            [ "$got" = "$2" ] || { echo "FAIL $1: noindex=$got, want $2"; fail=1; return; }
             if [ "$3" = yes ] && ! echo "$h" | grep -qi '^content-type: text/plain; charset=utf-8'; then
-              echo "FAIL $1: not text/plain utf-8"; fail=1
+              echo "FAIL $1: not text/plain utf-8"; fail=1; return
             fi
             echo "ok $1 noindex=$got"
           }
