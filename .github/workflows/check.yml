@@ -29,6 +29,43 @@ jobs:
           PY
           docker run --rm -v "$RUNNER_TEMP/default.conf:/etc/nginx/conf.d/default.conf:ro" \
             "$(cat "$RUNNER_TEMP/image")" nginx -t
+      # The same config serving a tiny site: version copies get noindex,
+      # latest does not, .txt stays UTF-8.
+      - name: Version copies are noindex in the running nginx
+        run: |
+          s="$RUNNER_TEMP/site"
+          for d in latest 2.4.8 main; do
+            mkdir -p "$s/$d/assets"
+            echo page > "$s/$d/index.html"
+            echo text > "$s/$d/llms.txt"
+            echo text > "$s/$d/llms-full.txt"
+            echo js > "$s/$d/assets/a.js"
+          done
+          echo missing > "$s/404.html"
+          docker run -d --name web -p 8080:80 \
+            -v "$RUNNER_TEMP/default.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "$s:/site/current:ro" "$(cat "$RUNNER_TEMP/image")"
+          for i in $(seq 1 20); do curl -sf localhost:8080/latest/ >/dev/null && break; sleep 1; done
+          fail=0
+          check() { # path, want noindex (yes/no), want utf-8 (yes/-)
+            h=$(curl -sfI "localhost:8080$1") || { echo "FAIL $1: no 200"; fail=1; return; }
+            if echo "$h" | grep -qi '^x-robots-tag: noindex'; then got=yes; else got=no; fi
+            [ "$got" = "$2" ] || { echo "FAIL $1: noindex=$got, want $2"; fail=1; }
+            if [ "$3" = yes ] && ! echo "$h" | grep -qi '^content-type: text/plain; charset=utf-8'; then
+              echo "FAIL $1: not text/plain utf-8"; fail=1
+            fi
+            echo "ok $1 noindex=$got"
+          }
+          check /2.4.8/ yes -
+          check /2.4.8/llms.txt yes yes
+          check /2.4.8/llms-full.txt yes yes
+          check /main/ yes -
+          check /main/llms.txt yes yes
+          check /latest/ no -
+          check /latest/llms.txt no yes
+          check /2.4.8/assets/a.js no -
+          docker rm -f web >/dev/null
+          exit $fail
       - uses: actions/setup-node@v4
         with:
           node-version: 24

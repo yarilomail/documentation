@@ -86,6 +86,19 @@ data:
             add_header Cache-Control "public, immutable";
         }
 
+        # Every version copy but /latest/ stays reachable and out of the
+        # index; its pages already carry a canonical to /latest/, its
+        # llms.txt files do not. Ahead of the .txt location: the first
+        # matching regex wins.
+        location ~ ^/(main|[0-9]+\.[0-9]+\.[0-9]+)/ {
+            add_header X-Robots-Tag "noindex" always;
+            try_files $uri $uri/ @html;
+            location ~ \.txt$ {
+                charset utf-8;
+                charset_types text/plain;
+            }
+        }
+
         location ~ \.txt$ {
             charset utf-8;
             charset_types text/plain;

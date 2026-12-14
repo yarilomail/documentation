@@ -138,6 +138,7 @@ to a page's frontmatter for any of them.
 | `og:type`, `og:site_name`, `og:image`, `twitter:card`, `twitter:image` | the same for every page; one shared card image |
 | `<link rel="canonical">` | the same page under `/latest/`, in every version |
 | `<meta name="robots" content="noindex">` | on `/main/` only |
+| `X-Robots-Tag: noindex` (nginx, chart) | every version directory but `/latest/`: `/main/` and each `/x.y.z/` |
 | JSON-LD | `TechArticle` (headline = `title`, `description`, last change) and a breadcrumb; the home page carries `WebSite` and `Organization` instead of the breadcrumb |
 | `sitemap.xml` | the pages of `/latest/` only |
 | `llms.txt`, `llms-full.txt` | every page: H1 and first paragraph, and the full text |
