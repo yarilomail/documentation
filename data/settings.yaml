@@ -2915,11 +2915,22 @@ quota.quota_storage_grace:
   type: string
   default: 10M
   helm: quota.quota_grace
+  changed:
+    - version: 2.4.10
+      text: Takes a percentage of the user's limit (`10%`) beside a size; a value that is neither form stops the configuration from loading.
   description: |
     Storage overshoot allowed on **inbound delivery (LMTP/LDA) only**, never
     on interactive IMAP. It lets the one delivery that crosses the limit
     through, as long as it lands within the grace. A mailbox already at or
     over its limit accepts no further delivery, however much grace is left.
+
+    The value is either a size (`10M`, `512K`, `1G`) or a percentage of the
+    user's limit (`10%`). A percentage is taken from the effective limit,
+    after `quota_storage_percentage` and `quota_storage_extra` are applied,
+    and must be between `1%` and `100%`. A user without a storage limit gets
+    no grace either way. A value that is neither form, such as `0%`, `150%`
+    or `10%M`, stops the configuration from loading, with the key named in
+    the error.
 
 quota.quota_ignore_unlimited:
   type: boolean
