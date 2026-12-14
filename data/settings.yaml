@@ -3463,9 +3463,12 @@ auth_service.master_socket_group:
 
 auth_service.master_session_users:
   type: list
-  default: [yarilo-delivery]
+  default: [yarilo]
   helm: components.auth.master_session_users
   added: 2.4.6
+  changed:
+    - version: 2.4.10
+      text: The default was `[yarilo-delivery]`; it follows `master.master_delivery_user`, now `yarilo`.
   description: |
     Users, by name or numeric uid, whose processes may issue a session on a
     `unix:/path` master listener: the master listener issues one for any
@@ -3659,35 +3662,47 @@ master.master_user:
 
 master.master_auth_user:
   type: string
-  default: yarilo-auth
+  default: yarilo
   added: 2.4.8
+  changed:
+    - version: 2.4.10
+      text: The default was `yarilo-auth`; every role now defaults to `yarilo`, the one user the port makes.
   description: |
     The account of `auth` and `warden`.
 
 master.master_login_user:
   type: string
-  default: yarilo-login
+  default: yarilo
   added: 2.4.8
+  changed:
+    - version: 2.4.10
+      text: The default was `yarilo-login`; every role now defaults to `yarilo`, the one user the port makes.
   description: |
     The account of the login proxies other than `lmtp-login`. The mac_portacl
-    rules name this account's uid.
+    rules name this account's uid. A user of its own here keeps a login
+    proxy that is broken into away from the mail and the users database.
 
 master.master_delivery_user:
   type: string
-  default: yarilo-delivery
+  default: yarilo
   added: 2.4.8
+  changed:
+    - version: 2.4.10
+      text: The default was `yarilo-delivery`; every role now defaults to `yarilo`, the one user the port makes.
   description: |
     The account of `lmtp-login`.
 
 master.master_log_user:
   type: string
-  default: yarilo-log
+  default: yarilo
   added: 2.4.8
+  changed:
+    - version: 2.4.10
+      text: The default was `yarilo-log`; every role now defaults to `yarilo`, the one user the port makes.
   description: |
     The account of the log process, which owns the log directory and writes
-    every component's log. It is not root, cannot read `yarilo.yaml`, and no
-    process that handles mail can rewrite the logs. An account that does
-    not exist, or is root, stops the start.
+    every component's log. An account that does not exist, or is root, stops
+    the start.
 
 master.master_telemetry_port:
   type: integer

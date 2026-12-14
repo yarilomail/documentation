@@ -10,10 +10,10 @@ ports and terminate TLS, and a session backend per protocol serves the mail
 behind them on loopback. `yarilo-auth`, `yarilo-warden`, `yarilo-locks` and
 `yarilo-dict` are reached over Unix sockets.
 
-Each process runs as an account that holds only what it needs. The units,
-users and directories for systemd are in the repository's
-[`deploy/systemd`](https://github.com/yarilomail/yarilo/tree/main/deploy/systemd);
-FreeBSD runs the same set from a port, see
+On Linux each process runs as an account that holds only what it needs. The
+units, users and directories for systemd are in the repository's
+[`deploy/systemd`](https://github.com/yarilomail/yarilo/tree/main/deploy/systemd).
+FreeBSD runs the same processes from a port, as one account by default; see
 [Running on FreeBSD](#running-on-freebsd).
 
 ::: warning
@@ -22,6 +22,9 @@ Single-host, not highly available. For HA or multi-node, use
 :::
 
 ## Processes
+
+The accounts are those of the systemd units; on FreeBSD see
+[Accounts on FreeBSD](#accounts-on-freebsd).
 
 | Process | Account | Listens on |
 |:---|:---|:---|
@@ -46,7 +49,7 @@ default, so on one host every process gets its own port from
 `yarilo-auth` `127.0.0.1:18081`, and so on. The service manager sets it per
 process; it is not a key in the file.
 
-## Accounts
+## Accounts on Linux
 
 | Account | Groups | Holds |
 |:---|:---|:---|
@@ -119,7 +122,8 @@ component's start. With SQLite there is no password and no file.
 
 For the SQLite user database, see
 [Creating the first user](/installation/docker_compose#creating-the-first-user)
-for the table, and keep the file `0600` and owned by `yarilo-auth`.
+for the table, and keep the file `0600` and owned by the account of
+`yarilo-auth`: `yarilo-auth` on Linux, `yarilo` on FreeBSD.
 
 ## Running with systemd
 
@@ -171,8 +175,9 @@ accounts that own it.
 
 ## Running on FreeBSD
 
-The FreeBSD port `mail/yarilo` runs the same processes under the same accounts,
-started by an rc.d script instead of units.
+The FreeBSD port `mail/yarilo` runs the same processes, started by an rc.d
+script and supervised by yarilo-master instead of units. By default every
+component runs as one account, `yarilo`.
 
 ### Platforms
 
@@ -189,24 +194,20 @@ alone.
 
 The port is developed in
 [yarilomail/freebsd-ports](https://github.com/yarilomail/freebsd-ports)
-before it goes into the ports tree. It builds the 2.4.8 release, the first
-in which `yarilo-master` supervises the components. Once the port is
-accepted into the tree, this step becomes `pkg install yarilo`.
+before it goes into the ports tree. It builds the 2.4.9 release. Once the
+port is accepted into the tree, this step becomes `pkg install yarilo`.
 
-The port needs Go 1.27.4, the version `go.mod` names. The ports tree's
-`lang/go127` 1.27.3 is enough: it reads `go.mod`, and `make fetch` downloads
-the 1.27.4 toolchain into the port's distfiles with the modules, checked
-against `sum.golang.org`. The build itself then runs with no network and uses
-1.27.4. Only `make fetch` needs to reach `proxy.golang.org`. A `go127`
-package from the quarterly branch may still be 1.27.2, which was not tried;
-build `lang/go127` from the tree then:
+The port builds with the Go from the ports tree and never downloads another:
+`lang/go127` must be 1.27.5 or newer, the version `go.mod` names, or the
+build stops. Only `make fetch` needs to reach `proxy.golang.org`, for the
+modules:
 
 ```sh
-pkg info go127                                  # 1.27.3 or newer
+pkg info go127                                  # 1.27.5 or newer
 cd /usr/ports/lang/go127 && make install clean  # only when it is older
 ```
 
-Add the port's accounts to the ports tree, copy the port in and build it:
+Add the port's account to the ports tree, copy the port in and build it:
 
 ```sh
 git clone https://github.com/yarilomail/freebsd-ports.git
@@ -220,7 +221,8 @@ cd /usr/ports/mail/yarilo && make install clean
 - `REDIS` pulls in Redis for state shared across hosts.
 - `make config` changes either before the build.
 
-Installing creates the accounts and the directories, and starts nothing.
+Installing creates the `yarilo` account and group and the directories, and
+starts nothing.
 
 ### Starting and stopping
 
@@ -228,16 +230,17 @@ Start from the sample configuration, put the certificate and key in place and
 enable the service:
 
 ```sh
-cp /usr/local/etc/yarilo/yarilo.yaml.sample /usr/local/etc/yarilo/yarilo.yaml
-install -o root -g yarilo-login -m 0640 key.pem /usr/local/etc/yarilo/tls/key.pem
+install -o root -g yarilo -m 0640 /usr/local/etc/yarilo/yarilo.yaml.sample /usr/local/etc/yarilo/yarilo.yaml
+install -o root -g yarilo -m 0640 key.pem /usr/local/etc/yarilo/tls/key.pem
 install -o root -g wheel -m 0644 cert.pem /usr/local/etc/yarilo/tls/cert.pem
 sysrc yarilo_enable=YES
 service yarilo start
 ```
 
 `service yarilo start` starts yarilo-master, and yarilo-master starts the
-components. It is the one process that runs as root. Each component runs
-under its own account, and an account that is root stops the start.
+components. It is the one process that runs as root. Each component runs as
+the account its role names in the `master` section, `yarilo` for every role
+by default, and an account that is root stops the start.
 
 - **Order.** It starts the components of `master_components` in order and
   stops them in reverse. Before it starts what follows the lock, auth,
@@ -311,20 +314,73 @@ master:
 
 ### Accounts on FreeBSD
 
-The accounts are the ones in [Accounts](#accounts), with fixed ids from the
-port:
+The port makes one account and one group, with fixed ids:
 
 | Account | UID | GID |
 |:---|:---|:---|
-| `yarilo-log` | 801 | 801 |
-| `yarilo` | 803 | 803 |
-| `yarilo-auth` | 804 | 804 |
-| `yarilo-login` | 805 | 805 |
-| `yarilo-delivery` | 809 | 809 |
+| `yarilo` | 801 | 801 |
 
-`yarilo-master` is a group alone, GID 810, with `yarilo`, `yarilo-delivery`
-and `yarilo-auth` as members. `yarilo`, `yarilo-login` and `yarilo-delivery`
-are members of the `yarilo-auth` group.
+Every component runs as `yarilo`, and yarilo-master as root. The files the
+components need are the account's or open to its group:
+
+| Path | Owner | Mode |
+|:---|:---|:---|
+| `/usr/local/etc/yarilo/yarilo.yaml` | `root:yarilo` | 0640 |
+| `/usr/local/etc/yarilo/tls` | `root:yarilo` | 0750 |
+| `/var/db/yarilo/auth`, `/var/db/yarilo/state`, `/var/mail/vhosts` | `yarilo:yarilo` | 0700 |
+| `/var/log/yarilo` | `yarilo:wheel` | 0750 |
+
+### A user for the login proxies
+
+The login proxies take the connections from the network. To keep them apart
+from the rest, run them as a user of their own: a login proxy that is broken
+into then reaches neither the mail nor the users database. The name is
+yours; `yarilo-login` here, with the primary group `yarilo`. `lmtp-login`
+stays on `yarilo`.
+
+Create the user:
+
+```sh
+pw useradd yarilo-login -g yarilo -d /nonexistent -s /usr/sbin/nologin \
+  -c "yarilo login proxies"
+```
+
+In `yarilo.yaml`, keep the lock, dict and auth master sockets to `yarilo`
+alone and name the new user for the login proxies:
+
+```yaml
+auth_service:
+  socket_group: yarilo
+  master_socket_group: yarilo
+  master_socket_mode: "0600"
+  master_session_users: [yarilo]
+warden_service:
+  socket_group: yarilo
+locks_service:
+  socket_group: yarilo
+  socket_mode: "0600"
+dict_service:
+  socket_group: yarilo
+  socket_mode: "0600"
+master:
+  master_login_user: yarilo-login
+```
+
+These keys:
+
+- leave the auth client and warden sockets open to the group, which both
+  users are in;
+- close the auth master, lock and dict sockets to anyone but `yarilo`;
+- let only `yarilo` ask the auth master for a session without a password;
+- start every login proxy but `lmtp-login` as the new user.
+
+Then give the login ports to the new user in the mac_portacl rule, as in
+[Ports below 1024](#ports-below-1024), and restart:
+
+```sh
+service sysctl restart
+service yarilo restart
+```
 
 ### Paths
 
@@ -343,10 +399,10 @@ are members of the `yarilo-auth` group.
 ### Ports below 1024
 
 FreeBSD has no per-process capability for low ports. The login proxies bind
-them as `yarilo-login` and `yarilo-delivery` through mac_portacl(4). Only
-yarilo-master runs as root.
+them as their account through mac_portacl(4). Only yarilo-master runs as
+root.
 
-Load the module and grant each account its ports:
+Load the module and grant the ports to `yarilo`:
 
 ```sh
 sysrc -f /boot/loader.conf mac_portacl_load=YES
@@ -354,7 +410,7 @@ kldload mac_portacl
 cat >> /etc/sysctl.conf <<'CONF'
 net.inet.ip.portrange.reservedhigh=0
 security.mac.portacl.suser_exempt=1
-security.mac.portacl.rules=uid:809:tcp:24,uid:805:tcp:110,uid:805:tcp:143,uid:805:tcp:465,uid:805:tcp:587,uid:805:tcp:993,uid:805:tcp:995
+security.mac.portacl.rules=uid:801:tcp:24,uid:801:tcp:110,uid:801:tcp:143,uid:801:tcp:465,uid:801:tcp:587,uid:801:tcp:993,uid:801:tcp:995
 CONF
 service sysctl restart
 ```
@@ -363,8 +419,20 @@ This sequence:
 
 - hands the decision on ports below 1024 to mac_portacl, with root still
   allowed every port;
-- lets `yarilo-delivery` (809) bind 24, and `yarilo-login` (805) bind 110,
-  143, 465, 587, 993 and 995.
+- lets `yarilo` (801) bind 24, 110, 143, 465, 587, 993 and 995.
+
+mac_portacl keeps every rule of the system on that one line. When other
+services already have rules there, add these to them rather than replacing
+the line.
+
+With [a user for the login proxies](#a-user-for-the-login-proxies), change
+the line so that 24 stays with `yarilo` and 110, 143, 465, 587, 993 and 995
+go to the new user, keeping the rules of other services. With none, and
+`LOGIN` the number `id -u yarilo-login` prints, it reads:
+
+```
+security.mac.portacl.rules=uid:801:tcp:24,uid:LOGIN:tcp:110,uid:LOGIN:tcp:143,uid:LOGIN:tcp:465,uid:LOGIN:tcp:587,uid:LOGIN:tcp:993,uid:LOGIN:tcp:995
+```
 
 Without the rules, yarilo-master names the missing piece in `master.log` and
 does not start that login proxy. The other components start, and
@@ -374,10 +442,11 @@ does not start that login proxy. The other components start, and
 
 Every component's output goes through a pipe that yarilo-master holds to a
 log process of its own: the same binary in the role `log`, running as
-`yarilo-log`. It writes `/var/log/yarilo/<component>.log`, and yarilo-master's
-own lines to `master.log`.
-- **The directory** belongs to `yarilo-log`, and `yarilo.yaml` is closed to
-  it (`root:yarilo-auth`, mode 0640).
+`master_log_user`, `yarilo` by default. It writes
+`/var/log/yarilo/<component>.log`, and yarilo-master's own lines to
+`master.log`.
+
+- **The directory** belongs to that account.
 - **The log process starts first and stops last.** If it dies, no component
   sees an error: yarilo-master starts it again at once and hands it the same
   pipes.
@@ -603,9 +672,23 @@ dicts:
       namespace: metadata
 ```
 
-The shipped file lists every Sieve extension except `vnd.yarilo.execute`,
-`vnd.yarilo.pipe` and `vnd.yarilo.filter`, which run programs as the `yarilo`
-account; add them only with program directories you trust.
+The shipped file lists every Sieve extension in
+[`sieve.sieve_extensions`](/features/sieve#sieve.sieve_extensions) except
+`vnd.yarilo.execute`, `vnd.yarilo.pipe` and `vnd.yarilo.filter`, which run
+programs as the `yarilo` account. Add them only with program directories you
+trust: it names
+[the programs a Sieve pipe may run](/features/sieve#sieve.sieve_pipe_bin_dir)
+and [the programs a Sieve filter may run](/features/sieve#sieve.sieve_filter_bin_dir),
+`/usr/libexec/yarilo/sieve-pipe` and `sieve-filter`, under
+`/usr/local/libexec/yarilo` on FreeBSD.
+
+It also reads a spam score for the spamtest extension from the
+`X-Spam-Score` header, out of 10:
+[`sieve.sieve_spamtest_status_header`](/features/sieve#sieve.sieve_spamtest_status_header)
+and
+[`sieve.sieve_spamtest_max_value`](/features/sieve#sieve.sieve_spamtest_max_value).
+The FreeBSD sample, `/usr/local/etc/yarilo/yarilo.yaml.sample`, holds the
+same keys with the paths of [Paths](#paths) and its `master` section.
 
 The MTA delivers to `127.0.0.1:24` (`lmtp_login`). For Postfix:
 
