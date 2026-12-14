@@ -217,7 +217,10 @@ resolved per-user limits:
 Effective storage limit = `rule_limit · quota_storage_percentage/100 + quota_storage_extra`.
 The scaled limit is what GETQUOTA reports and what every enforcement point checks. On LMTP
 delivery, and in the quota-status policy service, `quota_storage_grace` lets the delivery
-that crosses this limit through. It does not raise the limit.
+that crosses this limit through. It does not raise the limit. The grace is a size
+(`10M`) or a percentage of the effective limit (`10%`, from 1 to 100); with
+`quota_storage_percentage: 50` on a 1 GB rule and `quota_storage_grace: 10%`, the limit is
+500 MB and the delivery that crosses it is taken up to 550 MB.
 
 ### Quota warnings
 
