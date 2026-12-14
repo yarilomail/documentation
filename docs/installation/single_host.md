@@ -194,26 +194,34 @@ alone.
 
 The port is developed in
 [yarilomail/freebsd-ports](https://github.com/yarilomail/freebsd-ports)
-before it goes into the ports tree. It builds the 2.4.9 release. Once the
+before it goes into the ports tree, and builds the current release. Once the
 port is accepted into the tree, this step becomes `pkg install yarilo`.
 
-The port builds with the Go from the ports tree and never downloads another:
-`lang/go127` must be 1.27.5 or newer, the version `go.mod` names, or the
-build stops. Only `make fetch` needs to reach `proxy.golang.org`, for the
-modules:
-
-```sh
-pkg info go127                                  # 1.27.5 or newer
-cd /usr/ports/lang/go127 && make install clean  # only when it is older
-```
-
-Add the port's account to the ports tree, copy the port in and build it:
+Add the port's account to the ports tree and copy the port in:
 
 ```sh
 git clone https://github.com/yarilomail/freebsd-ports.git
 cat freebsd-ports/UIDs.add >> /usr/ports/UIDs
 cat freebsd-ports/GIDs.add >> /usr/ports/GIDs
 cp -R freebsd-ports/mail/yarilo /usr/ports/mail/
+```
+
+The port builds with the Go of the ports tree and never downloads another.
+That Go must be at least the version the release's `go.mod` names, or the
+build stops. Only `make fetch` needs to reach `proxy.golang.org`, for the
+modules.
+
+When the installed Go is older, build the Go port from the tree first;
+`make -V GO_PORT` names it:
+
+```sh
+cd /usr/ports/mail/yarilo
+make -C /usr/ports/$(make -V GO_PORT) install clean
+```
+
+Build and install the port:
+
+```sh
 cd /usr/ports/mail/yarilo && make install clean
 ```
 
