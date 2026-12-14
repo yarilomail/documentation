@@ -61,7 +61,7 @@ jobs:
           check /2.4.8/llms-full.txt yes yes
           check /main/ yes -
           check /main/llms.txt yes yes
-          check /latest/ yes -
+          check /latest/ no -
           check /latest/llms.txt no yes
           check /2.4.8/assets/a.js no -
           docker rm -f web >/dev/null
