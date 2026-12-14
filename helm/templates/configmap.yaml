@@ -91,6 +91,13 @@ data:
             charset_types text/plain;
         }
 
+        # Every version copy but /latest/ stays reachable and out of the
+        # index; the copies already carry a canonical to /latest/.
+        location ~ ^/(main|[0-9]+\.[0-9]+\.[0-9]+)/ {
+            add_header X-Robots-Tag "noindex" always;
+            try_files $uri $uri/ @html;
+        }
+
         # Ready once a checkout is in place.
         location = /healthz {
             access_log off;
