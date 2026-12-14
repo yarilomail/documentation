@@ -61,7 +61,8 @@ Version: **2.4.x line** (stable), from 2.4.1. Last reviewed 2026-10-04.
 | COMPRESS | yes | RFC 4978, `DEFLATE`, done by the login pod; see [Compression](/protocols/imap#compression) |
 | URLAUTH, CATENATE, BURL | no | RFC 4467 / RFC 4469 / RFC 4468. Until 2026-08-25 the IMAP page listed URLAUTH as supported; it never was, and the claim is removed rather than kept |
 | SEARCH=FUZZY, CONTEXT=SEARCH, CONTEXT=SORT, ESORT | no | |
-| REPLACE, SAVEDATE, PREVIEW | no | |
+| PREVIEW | yes | RFC 8970, with `LAZY`; see [Message preview](/protocols/imap#message-preview) |
+| REPLACE, SAVEDATE | no | |
 | I18NLEVEL | no | collation follows `i;unicode-casemap` in SORT/THREAD, but the extension is not advertised |
 
 ## Storage

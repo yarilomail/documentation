@@ -48,6 +48,7 @@ Served by `yarilo-imap`, through `yarilo-imap-login`. Extensions marked *after l
 | [7162](https://www.rfc-editor.org/rfc/rfc7162) | CONDSTORE, QRESYNC | yes | after login; `VANISHED` answers a state from before the folder's last log fold, see [`mail_index_log2_max_age`](/storage/index#storage.mail_index_log2_max_age) |
 | [7888](https://www.rfc-editor.org/rfc/rfc7888) | LITERAL+ | yes | |
 | [8438](https://www.rfc-editor.org/rfc/rfc8438) | STATUS=SIZE | yes | after login |
+| [8970](https://www.rfc-editor.org/rfc/rfc8970) | PREVIEW | yes | after login: `FETCH PREVIEW` and `PREVIEW (LAZY)`, the same text as JMAP `preview`. See [Message preview](/protocols/imap#message-preview) |
 | [8474](https://www.rfc-editor.org/rfc/rfc8474) | OBJECTID | yes | after login: `MAILBOXID`, `EMAILID`, `THREADID` |
 | [9208](https://www.rfc-editor.org/rfc/rfc9208) | QUOTA | yes | after login, while `imap_quota` is on (the default); `STORAGE` and `MESSAGE` are listed only when they have a limit |
 | [3348](https://www.rfc-editor.org/rfc/rfc3348) | CHILDREN | no | not advertised |
@@ -61,7 +62,6 @@ Served by `yarilo-imap`, through `yarilo-imap-login`. Extensions marked *after l
 | [8437](https://www.rfc-editor.org/rfc/rfc8437) | UNAUTHENTICATE | no | |
 | [8508](https://www.rfc-editor.org/rfc/rfc8508) | REPLACE | no | |
 | [8514](https://www.rfc-editor.org/rfc/rfc8514) | SAVEDATE | no | |
-| [8970](https://www.rfc-editor.org/rfc/rfc8970) | PREVIEW | no | |
 
 See [IMAP](/protocols/imap) for the settings.
 
