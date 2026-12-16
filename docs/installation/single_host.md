@@ -192,19 +192,16 @@ alone.
 
 ### Installing from the port
 
-The port is developed in
-[yarilomail/freebsd-ports](https://github.com/yarilomail/freebsd-ports)
-before it goes into the ports tree, and builds the current release. Once the
-port is accepted into the tree, this step becomes `pkg install yarilo`.
-
-Add the port's account to the ports tree and copy the port in:
+The port `mail/yarilo` is in the FreeBSD ports tree
+([FreshPorts](https://www.freshports.org/mail/yarilo/)). Once the package
+builders have built it, the binary package installs with:
 
 ```sh
-git clone https://github.com/yarilomail/freebsd-ports.git
-cat freebsd-ports/UIDs.add >> /usr/ports/UIDs
-cat freebsd-ports/GIDs.add >> /usr/ports/GIDs
-cp -R freebsd-ports/mail/yarilo /usr/ports/mail/
+pkg install yarilo
 ```
+
+To build it yourself, bring the ports tree up to date first; the port, its
+`yarilo` account (uid and gid 801) and its options come with the tree.
 
 The port builds with the Go of the ports tree and never downloads another.
 That Go must be at least the version the release's `go.mod` names, or the
