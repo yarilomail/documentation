@@ -543,6 +543,14 @@ All under `storage:`.
 
 <!-- @settings storage.storage_lock_method storage.storage_lock_stale_timeout storage.mail_cache_purge_delete_percentage storage.mail_cache_purge_continued_percentage storage.mail_cache_purge_min_size storage.mail_index_idle_cache_size storage.max_concurrent_writes -->
 
+### Lock leases and waits
+
+Every lock yarilo takes has a lease and a wait, both settings. The lease is how long a lock outlives a process that died holding it; a live holder renews it at a third of the lease. The wait is how long another writer queues before it gives up. Load checks the pairs whose order matters and names both keys when it refuses one: a wait that must outlast a dead holder stays above its lease.
+
+The thread lock's keys sit with the [threading settings for an upgrade that predates threading](/installation/migration#upgrading-a-deployment-that-predates-threading), the JMAP locks' with the [`protocol.jmap` settings](/protocols/jmap#protocol-jmap), and the file dict's with the [dict service settings](/storage/dict#the-dict-service).
+
+<!-- @settings storage.mail_lock_ttl storage.mail_lock_wait storage.maildir_uidlist_lock_wait storage.maildir_crypt_swap_lock_wait storage.index_stump_lock_wait_ms storage.index_log_lock_wait storage.index_guid_rebuild_lock_wait storage.mdbox_rebuild_lock_ttl storage.mdbox_rebuild_lock_wait storage.virtual_sync_lock_ttl storage.virtual_sync_lock_wait backend_api.index_rebuild_lock_ttl backend_api.index_rebuild_lock_wait backend_api.crypt_job_lock_ttl backend_api.crypt_job_lock_wait fts.fts_index_lock_ttl fts.fts_index_lock_wait sieve.sieve_scripts_lock_ttl -->
+
 ## Folder names on disk
 
 A client chooses folder names, and the storage layout turns them into paths.
