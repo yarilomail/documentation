@@ -730,9 +730,59 @@ negative lifetime of 0, a user created after a refused delivery receives the
 next one at once. User records cannot be cached apart from logins:
 `cache_size: "0"` turns off both, and there is no switch for one of them.
 
-When the userdb cannot answer, a user record that has passed its lifetime but
-is still held answers instead, and the server logs it. With no such record the
-error stands: a login fails and a delivery is deferred with `451`.
+### When the passdb or userdb is down
+
+When the passdb or userdb cannot be reached, a login or a user record that has
+passed `auth_cache_ttl` still answers, for at most `auth_cache_outage_ttl`
+more (default 1800 seconds). A login is answered only with the password it was
+cached with. `0` turns this off.
+
+Cannot be reached means the backend gave no answer at all:
+
+- SQL: a timeout, a lost or refused connection, a server that is shutting down
+  or out of connections.
+- OAuth2: no connection, a body that could not be read, HTTP 5xx or 429.
+
+Any answer, a refusal or an error such as a syntax error in a query, is not an
+outage, and the cache does not stand in for it.
+
+Which logins the cache answers in an outage:
+
+| Login | Answered from the cache |
+|:--|:--|
+| PLAIN, LOGIN | Yes, with the same password. |
+| OAUTHBEARER, XOAUTH2 | Yes, never past the token's own `exp`. |
+| SCRAM-SHA-256, SCRAM-SHA-256-PLUS | No: there is no password to compare with the entry. |
+| A master user logging in as another user | No. |
+
+A login the cache cannot answer gets a temporary failure, never a refusal: a
+wrong password, an unknown user, a cached failure, an entry past the window.
+The client is told to try later, and a delivery for a user with no record is
+deferred with `451`. A password that differs from the cached one counts toward
+the [login penalty](/auth/penalty) like a refused one.
+
+**How long a login waits.** Each login query to the database gives up after 3
+seconds. Once a backend has failed that way, yarilo stops asking it for 5
+seconds at a time and answers from the cache at once, while one login probes
+the backend.
+
+A login with a cached answer therefore waits up to 6 seconds once, at the start
+of an outage, and not after. A login with no cached answer ends in a temporary
+failure after 8 to 18 seconds, while the login proxy retries.
+
+**The price.** For up to `auth_cache_ttl` + `auth_cache_outage_ttl` after the
+database last answered for a user, a password changed or a user removed in the
+database is not seen: the old password still logs in.
+
+On the `memory` driver the entries live in the `yarilo-auth` process. A
+restarted or rescheduled pod has none, and every login on it gets a temporary
+failure until the database is back.
+
+The server logs an outage twice at Info: when the cache first answers for an
+unreachable backend, and when the backend answers again. Each answered login
+is logged at Debug. The counter
+`yarilo_auth_cache_outage_answers_total{kind,mechanism,result}` counts the
+logins and user records answered or refused in an outage.
 
 ### Where the cache lives: `driver`
 
@@ -798,6 +848,11 @@ the entries from Redis, so it holds for every replica at once. If Redis fails
 part way, or the flush runs out of its 30 seconds, `yarctl` exits with an
 error saying the flush is incomplete and how many entries it removed; run it
 again.
+
+A changed `auth_cache_ttl` or `auth_cache_outage_ttl` applies to entries stored
+after the change: an entry keeps the lifetimes it was stored with. On `redis`
+the entries outlive a restart of `yarilo-auth`, so flush the cache after
+changing either setting to apply it at once.
 
 Further layers - the cross-pod penalty and an
 external policy server - are on [Auth penalty](/auth/penalty) and

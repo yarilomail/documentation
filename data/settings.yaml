@@ -1025,6 +1025,19 @@ auth.cache.auth_cache_negative_ttl:
     a digest of the password that produced it, so it answers only that
     password again and cannot lock out the right one.
 
+auth.cache.auth_cache_outage_ttl:
+  type: integer
+  unit: seconds
+  default: 1800
+  helm: components.auth.cache.auth_cache_outage_ttl
+  added: 2.4.10
+  see_also: [auth.cache.auth_cache_ttl]
+  description: |
+    How long past `auth_cache_ttl` a successful login or a found user record
+    still answers while the passdb or userdb cannot be reached, only with the
+    same password and never past an OAuth2 token's `exp`. `0` turns it off.
+    It applies to entries stored after a change; a flush applies it at once.
+
 auth.cache.driver:
   type: string
   default: memory
