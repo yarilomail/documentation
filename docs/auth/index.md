@@ -752,7 +752,7 @@ Which logins the cache answers in an outage:
 |:--|:--|
 | PLAIN, LOGIN | Yes, with the same password. |
 | OAUTHBEARER, XOAUTH2 | Yes, never past the token's own `exp`. |
-| SCRAM-SHA-256, SCRAM-SHA-256-PLUS | No: there is no password to compare with the entry. |
+| SCRAM-SHA-1, SCRAM-SHA-256 and their -PLUS forms | No: there is no password to compare with the entry. |
 | A master user logging in as another user | No. |
 
 A login the cache cannot answer gets a temporary failure, never a refusal: a
