@@ -761,18 +761,25 @@ The client is told to try later, and a delivery for a user with no record is
 deferred with `451`. A password that differs from the cached one counts toward
 the [login penalty](/auth/penalty) like a refused one.
 
-**How long a login waits.** Each login query to the database gives up after 3
-seconds. Once a backend has failed that way, yarilo stops asking it for 5
-seconds at a time and answers from the cache at once, while one login probes
-the backend.
+**How long a login waits.** Each login query to the database gives up after
+`backend_lookup_timeout` (default 3 seconds). Once a backend has failed that
+way, yarilo stops asking it for `backend_unreachable_hold` at a time (default
+5 seconds) and answers from the cache at once, while one login probes the
+backend.
 
-A login with a cached answer therefore waits up to 6 seconds once, at the start
-of an outage, and not after. A login with no cached answer ends in a temporary
-failure after 8 to 18 seconds, while the login proxy retries.
+With the defaults, a login with a cached answer waits up to 6 seconds once, at
+the start of an outage, and not after. A login with no cached answer ends in a
+temporary failure after 8 to 18 seconds, while the login proxy retries.
+
+`backend_lookup_timeout` must stay below
+`auth_client.auth_client_verify_timeout`, how long a process waits for
+yarilo-auth; the server refuses to start otherwise. The other waits on
+yarilo-auth are on [Connections to yarilo-auth](/installation/general#connections-to-yarilo-auth).
 
 **The price.** For up to `auth_cache_ttl` + `auth_cache_outage_ttl` after the
 database last answered for a user, a password changed or a user removed in the
-database is not seen: the old password still logs in.
+database is not seen: the old password still logs in. To end it for one user
+at once, [flush the cache](#flushing) for that user.
 
 On the `memory` driver the entries live in the `yarilo-auth` process. A
 restarted or rescheduled pod has none, and every login on it gets a temporary

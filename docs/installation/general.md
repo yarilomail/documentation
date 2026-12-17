@@ -286,7 +286,7 @@ gets the "unavailable" reply after `login_greeting_timeout`. Watch
 
 Read by the IMAP, POP3, Submission and ManageSieve login proxies.
 
-<!-- @settings login.transient_retries login.transient_relogin_cap -->
+<!-- @settings login.transient_retries login.transient_retry_backoff_ms login.transient_relogin_cap -->
 
 ## Startup waits
 
@@ -294,9 +294,10 @@ A process that starts while a dependency rolls waits for it instead of exiting i
 
 <!-- @settings auth_service.auth_startup_wait locks_client.locks_client_startup_wait -->
 
-## `auth_client` pool
+## Connections to yarilo-auth
 
-Userdb lookups from session processes reuse pooled connections to yarilo-auth.
+How every process connects to yarilo-auth and how long it waits for it. Userdb
+lookups from session processes reuse pooled connections.
 
 <!-- @settings auth_client -->
 
