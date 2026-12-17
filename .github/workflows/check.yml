@@ -11,7 +11,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The served config against the chart's nginx image: a directive that
       # image rejects fails here, not in the rollout.
       - name: nginx -t on the chart's config
@@ -66,11 +66,13 @@ jobs:
           check /2.4.8/assets/a.js no -
           docker rm -f web >/dev/null
           exit $fail
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The dev server is where these advisories bite; the built site is static.
+      - run: npm audit --audit-level=high
       # Fails on dead links and Vue parse errors.
       - name: Build main
         run: |
