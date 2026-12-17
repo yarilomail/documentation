@@ -203,6 +203,16 @@ login.transient_retries:
     backend session setup) before the client is told the service is
     unavailable. `0` fails on the first error.
 
+login.transient_retry_backoff_ms:
+  type: integer
+  unit: milliseconds
+  default: 150
+  helm: login.transient_retry_backoff_ms
+  added: 2.4.10
+  see_also: [login.transient_retries]
+  description: |
+    Pause between those attempts.
+
 login.transient_relogin_cap:
   type: integer
   default: 3
@@ -236,7 +246,7 @@ auth_client.auth_client_pool_size:
   description: |
     Connections to yarilo-auth kept open for userdb lookups. `0` dials per
     lookup. On shutdown each connection still serving a lookup is waited for
-    up to a second.
+    up to `auth_client_pool_close_wait_ms`.
 
 auth_client.auth_client_pool_idle_timeout:
   type: integer
@@ -246,6 +256,148 @@ auth_client.auth_client_pool_idle_timeout:
   description: |
     Time an unused pooled connection is kept. `0` never closes one for
     idleness.
+
+auth_client.auth_client_pool_probe_after:
+  type: integer
+  unit: seconds
+  default: 75
+  helm: components.auth.client.auth_client_pool_probe_after
+  added: 2.4.10
+  see_also: [auth_client.auth_client_pool_idle_timeout]
+  description: |
+    How long a pooled connection may sit unused before it is probed when handed
+    out. Must stay below `auth_client_pool_idle_timeout` while that is on.
+
+auth_client.auth_client_pool_close_wait_ms:
+  type: integer
+  unit: milliseconds
+  default: 1000
+  helm: components.auth.client.auth_client_pool_close_wait_ms
+  added: 2.4.10
+  see_also: [auth_client.auth_client_pool_size]
+  description: |
+    On shutdown, how long each pooled connection still serving a lookup is
+    waited for.
+
+auth_client.auth_client_verify_timeout:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: components.auth.client.auth_client_verify_timeout
+  added: 2.4.10
+  see_also: [auth.cache.backend_lookup_timeout]
+  description: |
+    How long a process waits for yarilo-auth to answer a token check (VERIFY,
+    CONSUME); past it the connection is dropped for a fresh one.
+    `auth.cache.backend_lookup_timeout` must stay below it.
+
+auth_client.auth_client_request_timeout:
+  type: integer
+  unit: seconds
+  default: 30
+  helm: components.auth.client.auth_client_request_timeout
+  added: 2.4.10
+  description: |
+    How long a process waits for yarilo-auth to answer a login (AUTH) or another
+    request, a wait for a reconnect included. The answer may carry the failure
+    delay and the penalty.
+
+auth_client.auth_client_dial_timeout:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: components.auth.client.auth_client_dial_timeout
+  added: 2.4.10
+  description: |
+    How long one connection attempt to yarilo-auth may take, TLS handshake
+    included.
+
+auth_client.auth_client_write_timeout:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: components.auth.client.auth_client_write_timeout
+  added: 2.4.10
+  description: |
+    How long one write to a yarilo-auth connection may take before the
+    connection counts as lost.
+
+auth_client.auth_client_keepalive_idle:
+  type: integer
+  unit: seconds
+  default: 15
+  helm: components.auth.client.auth_client_keepalive_idle
+  added: 2.4.10
+  see_also: [auth_client.auth_client_keepalive_interval, auth_client.auth_client_keepalive_count]
+  description: |
+    Idle time before the first TCP keepalive probe on a connection to
+    yarilo-auth.
+
+auth_client.auth_client_keepalive_interval:
+  type: integer
+  unit: seconds
+  default: 15
+  helm: components.auth.client.auth_client_keepalive_interval
+  added: 2.4.10
+  see_also: [auth_client.auth_client_keepalive_count]
+  description: |
+    Time between TCP keepalive probes on a connection to yarilo-auth.
+
+auth_client.auth_client_keepalive_count:
+  type: integer
+  default: 4
+  helm: components.auth.client.auth_client_keepalive_count
+  added: 2.4.10
+  see_also: [auth_client.auth_client_keepalive_interval]
+  description: |
+    Unanswered keepalive probes after which a connection to yarilo-auth is torn
+    down.
+
+auth_client.auth_client_reconnect_backoff_min_ms:
+  type: integer
+  unit: milliseconds
+  default: 200
+  helm: components.auth.client.auth_client_reconnect_backoff_min_ms
+  added: 2.4.10
+  see_also: [auth_client.auth_client_reconnect_backoff_max_ms]
+  description: |
+    First pause before redialling a lost connection to yarilo-auth; each failed
+    attempt doubles it up to `auth_client_reconnect_backoff_max_ms`. Load refuses
+    a minimum above the maximum.
+
+auth_client.auth_client_reconnect_backoff_max_ms:
+  type: integer
+  unit: milliseconds
+  default: 5000
+  helm: components.auth.client.auth_client_reconnect_backoff_max_ms
+  added: 2.4.10
+  see_also: [auth_client.auth_client_reconnect_backoff_min_ms]
+  description: |
+    Longest pause between redials of a lost connection to yarilo-auth.
+
+auth_client.auth_client_startup_backoff_min_ms:
+  type: integer
+  unit: milliseconds
+  default: 100
+  helm: components.auth.client.auth_client_startup_backoff_min_ms
+  added: 2.4.10
+  see_also: [auth_client.auth_client_startup_backoff_max_ms, auth_service.auth_startup_wait]
+  description: |
+    First pause between attempts while a starting process waits for yarilo-auth
+    (`auth_service.auth_startup_wait`); each attempt doubles it up to
+    `auth_client_startup_backoff_max_ms`. Load refuses a minimum above the
+    maximum.
+
+auth_client.auth_client_startup_backoff_max_ms:
+  type: integer
+  unit: milliseconds
+  default: 3200
+  helm: components.auth.client.auth_client_startup_backoff_max_ms
+  added: 2.4.10
+  see_also: [auth_client.auth_client_startup_backoff_min_ms]
+  description: |
+    Longest pause between attempts while a starting process waits for
+    yarilo-auth.
 
 internal_tls.session_cache_size:
   type: integer
@@ -1024,6 +1176,53 @@ auth.cache.auth_cache_negative_ttl:
     refused delivery receives the next one at once. Each failed login carries
     a digest of the password that produced it, so it answers only that
     password again and cannot lock out the right one.
+
+auth.cache.auth_cache_outage_ttl:
+  type: integer
+  unit: seconds
+  default: 1800
+  helm: components.auth.cache.auth_cache_outage_ttl
+  added: 2.4.10
+  see_also: [auth.cache.auth_cache_ttl]
+  description: |
+    How long past `auth_cache_ttl` a successful login or a found user record
+    still answers while the passdb or userdb cannot be reached, only with the
+    same password and never past an OAuth2 token's `exp`. `0` turns it off.
+    It applies to entries stored after a change; a flush applies it at once.
+
+auth.cache.backend_lookup_timeout:
+  type: integer
+  unit: seconds
+  default: 3
+  helm: components.auth.cache.backend_lookup_timeout
+  added: 2.4.10
+  see_also: [auth_client.auth_client_verify_timeout, auth.cache.backend_unreachable_hold]
+  description: |
+    How long one login's query to an SQL passdb or userdb may take before the
+    backend counts as unreachable and the cache may answer. Must stay below
+    `auth_client.auth_client_verify_timeout`; load refuses `0`.
+
+auth.cache.backend_unreachable_hold:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: components.auth.cache.backend_unreachable_hold
+  added: 2.4.10
+  see_also: [auth.cache.backend_lookup_timeout]
+  description: |
+    How long a backend that gave no answer is left alone: its logins go to the
+    cache at once, and one per hold goes to the backend as a probe. Load refuses
+    `0`.
+
+auth.cache.redis_op_timeout_ms:
+  type: integer
+  unit: milliseconds
+  default: 500
+  helm: components.auth.cache.redis_op_timeout_ms
+  added: 2.4.10
+  description: |
+    How long one operation of the `redis` driver may take; past it the lookup is
+    a miss and goes to the passdb or userdb. Load refuses `0`.
 
 auth.cache.driver:
   type: string

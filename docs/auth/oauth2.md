@@ -362,7 +362,10 @@ a refused token or password is `[AUTHENTICATIONFAILED]`, `[AUTH]`, `535`,
 - The auth cache (`auth.cache.auth_cache_size` set) caches validated
   tokens as HMAC, not plaintext. Set
   `auth.cache.auth_cache_ttl` shorter than the token's typical `exp`
-  so revocation propagates within one cache window.
+  so revocation propagates within one cache window. While the IdP cannot
+  be reached, a cached token still logs in for up to
+  `auth.cache.auth_cache_outage_ttl` more, but never past its own `exp`
+  (see [logins while the passdb is down](/auth/#when-the-passdb-or-userdb-is-down)).
 
 ## Tuning notes
 
