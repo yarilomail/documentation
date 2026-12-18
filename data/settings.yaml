@@ -3709,6 +3709,47 @@ backend_api.listen:
     Listener of `yarilo-backend-api`, the per-account admin API that
     `yarctl backend` talks to.
 
+welcome.welcome_message_file:
+  type: string
+  default: ""
+  helm: components.welcome
+  added: 2.4.10
+  see_also: [components.welcome.messages, components.welcome.existingVolume]
+  description: |
+    The welcome text `yarctl backend user welcome` sends: a whole message with
+    `%u`, `%n` and `%d` for the account, its local part and its domain. `%d` in
+    the path picks the domain's file, `default` standing for every domain that
+    has none, for example `/etc/yarilo/welcome/%d.eml`. Read by
+    `yarilo-backend-api` alone, at each call. Its start checks that `default`
+    is there and is a message. Empty turns the welcome off. Needs
+    `dicts.metadata`, which keeps whom the server welcomed. The chart sets it
+    when `components.welcome` holds texts.
+
+components.welcome.messages:
+  source: chart
+  type: map
+  default: {}
+  added: 2.4.10
+  see_also: [welcome.welcome_message_file]
+  description: |
+    The welcome texts, keyed `default` and by domain, without `.eml`, which
+    the chart adds. `default` is required; a `null` entry is dropped. Rendered
+    into the ConfigMap `<release>-welcome` and mounted read-only at
+    `/etc/yarilo/welcome` in the backend API container alone. A changed text
+    counts from the next call once the kubelet has synced the ConfigMap; no
+    restart.
+
+components.welcome.existingVolume:
+  source: chart
+  type: string
+  default: ""
+  added: 2.4.10
+  see_also: [components.welcome.messages]
+  description: |
+    Instead of `messages`: the name of a volume added through `extraVolumes`
+    holding the same `<name>.eml` files, for texts larger than a ConfigMap
+    holds. Mounted at the same path. One of the two, not both.
+
 backend_api.index_rebuild_lock_ttl:
   type: integer
   unit: seconds
@@ -3765,8 +3806,9 @@ backend_api.user_lock_ttl:
   see_also: [backend_api.user_lock_wait]
   description: |
     Lease of the lock `yarctl backend user create` holds on one account while
-    it makes the account's mailbox structure. A held lock renews at a third of
-    its lease. Load refuses `0`.
+    it makes the account's mailbox structure, and `yarctl backend user welcome`
+    while it sends the welcome message. A held lock renews at a third of its
+    lease. Load refuses `0`.
 
 backend_api.user_lock_wait:
   type: integer
@@ -3776,8 +3818,8 @@ backend_api.user_lock_wait:
   added: 2.4.10
   see_also: [backend_api.user_lock_ttl]
   description: |
-    How long a second `yarctl backend user create` for the same account waits
-    for that lock. Must stay above `backend_api.user_lock_ttl`, so a waiter
+    How long a second `yarctl backend user create` or `user welcome` for the
+    same account waits for that lock. Must stay above `backend_api.user_lock_ttl`, so a waiter
     outlasts a command that died holding it.
 
 fts.fts_listen:

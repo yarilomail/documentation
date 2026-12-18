@@ -498,6 +498,37 @@ it:
 postconf -e virtual_transport=lmtp:inet:127.0.0.1:24
 ```
 
+## The admin API on one host
+
+`yarctl backend ...` talks to `yarilo-backend-api`, and so does every admin command: creating an account's mailbox structure, the welcome message, quota, folders. On one host there is no director, and `yarctl` goes straight to the backend API.
+
+Turn it on with systemd by `systemctl enable --now yarilo-backend-api`. On FreeBSD, add `backend-api` to `master.master_components` and run `service yarilo restart`. It needs a token, and the auth master socket so it can ask the userdb about an account:
+
+```yaml
+backend_api:
+  listen: "127.0.0.1:9105"
+  token: "a secret of your own"
+  allowed_nets: ["127.0.0.1/32"]
+  auth_master_addr: unix:/run/yarilo/auth/auth-master.sock   # /var/run/yarilo/... on FreeBSD
+```
+
+Without `auth_master_addr` the backend API does not know the accounts, so `user create` and `user welcome` answer `503`. Give `yarctl` the same token:
+
+```sh
+export YARILO_BACKEND_API_TOKEN="a secret of your own"
+yarctl --backend-url http://127.0.0.1:9105 backend user create alice@example.com
+yarctl --backend-url http://127.0.0.1:9105 backend user welcome alice@example.com
+```
+
+The welcome texts are files in a directory you fill, readable by the `yarilo` account. `default.eml` is required; add `<domain>.eml` for a domain with its own:
+
+```yaml
+welcome:
+  welcome_message_file: /etc/yarilo/welcome/%d.eml   # /usr/local/etc/yarilo/welcome/%d.eml on FreeBSD
+```
+
+The backend API checks `default.eml` when it starts and reads the files again at each call, so a text you change counts from the next `user welcome` without a restart. The format and the placeholders are in [`backend welcome`](/operations/yarilo_admin#backend-welcome).
+
 ## The file
 
 The configuration the package installs as `/etc/yarilo/yarilo.yaml`, without
