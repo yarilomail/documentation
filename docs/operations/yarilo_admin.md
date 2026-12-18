@@ -533,11 +533,12 @@ also removes the folder's ACL state. The rest read.
 
 ### `backend user`
 
-What the server knows about an account, and the creation of its mailbox structure.
+What the server knows about an account, the creation of its mailbox structure, and its welcome message.
 
 ```
 yarctl backend user info    <user>
 yarctl backend user create  <user>
+yarctl backend user welcome <user>
 yarctl backend user usage   <user>
 yarctl backend user iterate                                       # alias: list
 ```
@@ -545,6 +546,8 @@ yarctl backend user iterate                                       # alias: list
 `info` prints the username, the resolved home, the effective mail and INBOX paths, the configured namespaces and - when `backend_api.auth_master_addr` points at `yarilo-auth` - the userdb block. An account userdb does not know prints `user not found`; a userdb that cannot be reached fails the command with `503`. That distinction is the useful part when an account behaves as though it does not exist.
 
 `create` makes the mailbox structure of an account the userdb knows, before its first login or delivery: the storage tree and the INBOX index entry. It fails with `409` when INBOX is already there, `404` for an account the userdb does not know (nothing is written), and `503` when the userdb or the lock does not answer. Two runs at once make the structure once; the other is told it is there. It holds a lock on the account for `backend_api.user_lock_ttl` and a second run waits `backend_api.user_lock_wait` for it. A login or a delivery makes the same structure on its own, so the command is needed only to have it ready in advance.
+
+`welcome` puts the welcome message into the account's INBOX, once. The account needs its structure first: without it the command fails with `409` and names `user create`. It answers the UID the message got. A second run fails with `409` (`already welcomed`), `404` is an account the userdb does not know, and `412` means no welcome text is configured. A message the quota refuses fails with `507` and can be sent again once there is room. The text is the account's domain's, else `default`; see [`backend welcome`](#backend-welcome). Whom the server welcomed is kept in the account's metadata store, so a run that failed halfway is safe to repeat: it finds a message an earlier run saved, by its Message-ID, and does not save a second one. It holds the same account lock as `create`.
 
 `usage` gives per-folder message and byte totals across every namespace.
 `iterate` enumerates every username the userdb backend can list, and answers
@@ -554,10 +557,48 @@ not a local one.
 ```sh
 yarctl backend user info alice@example.com
 yarctl backend user create alice@example.com
+yarctl backend user welcome alice@example.com
 yarctl backend user usage alice@example.com
 ```
 
-**Effect:** `create` writes; `info`, `usage` and `iterate` read.
+**Effect:** `create` and `welcome` write; `info`, `usage` and `iterate` read.
+
+### `backend welcome`
+
+The texts `backend user welcome` sends, as the server reads them.
+
+```
+yarctl backend welcome template list
+yarctl backend welcome template get <domain|default>
+```
+
+`list` names the texts there are: `default` and each domain with its own. `get` prints one as stored, with `%u`, `%n` and `%d` not yet filled. It fails with `404` for a name that has no text, and with `412` when the welcome is not configured.
+
+A text is a whole message, headers, a blank line and the body. `From` and `Subject` are yours. The server adds its own `Date` and `Message-ID` and drops any you wrote. In the text, `%u` becomes the account (`alice@example.com`), `%n` the part before `@` and `%d` the domain; `%%` is one `%`. Any other `%` stays as written, so a link escaped as `%d0%bf` is written `%%d0%bf`.
+
+The texts are files that [`welcome.welcome_message_file`](#welcome.welcome_message_file) points at. `%d` in that path picks the domain's file, and `default` stands in for every domain that has none. Only `yarilo-backend-api` reads them, at each call, so a changed file counts from the next call with no restart. In Kubernetes the chart renders [`components.welcome.messages`](#components.welcome.messages) into a ConfigMap mounted in the backend API container. After `helm upgrade` the new text reaches the pod once the kubelet has synced the ConfigMap, which takes up to a minute or so. A text that is too large for a ConfigMap goes in a volume of your own, [`components.welcome.existingVolume`](#components.welcome.existingVolume). At start the backend API checks that `default` is there and is a message, and does not start otherwise. A domain's file that is broken when a call reads it fails that call with `500`, naming the file, and nothing is written. On a single host the same key points at a directory you fill; see [Single host](/installation/single_host#the-admin-api-on-one-host).
+
+```yaml
+components:
+  welcome:
+    messages:
+      default: |
+        From: Postmaster <postmaster@%d>
+        Subject: Welcome to your new mailbox
+
+        Hello %u, your mailbox is ready.
+      example.org: |
+        From: Support <support@example.org>
+        Subject: Welcome to example.org
+
+        Hello %n.
+```
+
+Writing a text through the API is not available: a text changes in the values, or in the directory on a single host.
+
+<!-- @settings welcome.welcome_message_file components.welcome.messages components.welcome.existingVolume -->
+
+**Effect:** reads only.
 
 ### `backend index`
 

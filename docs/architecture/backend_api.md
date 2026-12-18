@@ -883,6 +883,38 @@ When `INBOX` has to be made first, that step answers as `user/create` does.
 
 CLI: `yarctl backend mailbox message save <user> [--folder F] [--received T] [--guid G] [--uid N] <file|->`
 
+## Welcome endpoints
+
+### `POST /api/backend/user/welcome`
+
+Puts the welcome message into the INBOX of an account whose structure exists, once. Body: `{ "user" }`. Reply: `{"status": "welcomed", "uid": N}`.
+
+Under the account's lock (`backend_api.user_lock_ttl`, `backend_api.user_lock_wait`), the entry in the account's metadata store is written `pending` before the save and `welcomed` after it. A `pending` entry left by a call that failed is finished: INBOX is searched for the welcome's Message-ID, and the message is saved only when it is not there. The text is read before anything is written.
+
+| Status | When |
+|:---|:---|
+| `400` | No `user`. |
+| `404` | The userdb does not know the account. |
+| `409` | No mailbox structure (run `user/create` first), or already welcomed. |
+| `412` | The welcome is not configured (`welcome.welcome_message_file` empty). Nothing is read. |
+| `500` | The text cannot be read or is not a message (the file is named; nothing written), or the storage failed in the save. |
+| `503` | The userdb or the lock did not answer. |
+| `507` | The quota refused the message; the entry is removed, so a later call sends it. |
+
+CLI: `yarctl backend user welcome <user>`
+
+### `POST /api/backend/welcome/template/list`
+
+The names that have a text: `default` and each domain with its own. Reply: `{"templates": ["default", "example.org"]}`. `412` when the welcome is not configured.
+
+CLI: `yarctl backend welcome template list`
+
+### `POST /api/backend/welcome/template/get`
+
+One text as stored, `message/rfc822`, placeholders not filled. Body: `{ "name" }`, `default` or a domain. `404` for a name without a text, `400` for a name no text can have, `412` when the welcome is not configured.
+
+CLI: `yarctl backend welcome template get <domain|default>`
+
 ## Subscriptions endpoints
 
 Per-user IMAP SUBSCRIBE state. Reuses
