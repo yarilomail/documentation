@@ -161,6 +161,17 @@ general.startup_dial_retries:
     Attempts to reach an external dependency, such as warden or Redis, at
     startup before the process gives up.
 
+general.repeat_error_log_every:
+  type: integer
+  unit: seconds
+  default: 60
+  helm: general.repeat_error_log_every
+  added: 2.4.10
+  advanced: true
+  description: |
+    The least time between two log lines for the same repeated error, such
+    as an unknown command or ring event. Must be above `0`.
+
 login.login_greeting_timeout:
   type: integer
   unit: seconds
@@ -2021,6 +2032,196 @@ director_service.ring_secret:
     Authenticates every join and every ring connection. Without it a director
     never joins and runs alone. The chart generates it into the Secret
     `<release>-director-ring-secret`.
+
+director_service.backend_sync_cooldown:
+  type: integer
+  unit: seconds
+  default: 10
+  helm: components.director.backend_sync_cooldown
+  added: 2.4.10
+  advanced: true
+  description: |
+    The least time between two backend snapshot pulls on one ring
+    connection, so a flapping backend cannot drive a resync storm.
+
+director_service.backend_tomb_ttl:
+  type: integer
+  unit: seconds
+  default: 300
+  helm: components.director.backend_tomb_ttl
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long a removed backend blocks a stale snapshot from bringing it
+    back, on top of `backend_expire`.
+
+director_service.flush_wait_delay:
+  type: integer
+  unit: seconds
+  default: 2
+  helm: components.director.flush_wait_delay
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long a `flush_program` run that was killed at its bound may still
+    hold its output pipes. A backstop for a descendant the kill of the
+    process group could not reach.
+
+director_service.kick_batch_pause_ms:
+  type: integer
+  unit: milliseconds
+  default: 100
+  helm: components.director.kick_batch_pause_ms
+  added: 2.4.10
+  advanced: true
+  description: |
+    The pause between two batches of `max_parallel_kicks` kicks. It
+    spreads the re-login of kicked users.
+
+director_service.peer_reconnect_backoff_min:
+  type: integer
+  unit: seconds
+  default: 2
+  helm: components.director.peer_reconnect_backoff_min
+  added: 2.4.10
+  advanced: true
+  see_also: [director_service.peer_reconnect_backoff_max]
+  description: |
+    The first wait before the seeds are polled again after a failed join.
+    The wait doubles up to `peer_reconnect_backoff_max`; load refuses a
+    minimum above the maximum.
+
+director_service.peer_reconnect_backoff_max:
+  type: integer
+  unit: seconds
+  default: 30
+  helm: components.director.peer_reconnect_backoff_max
+  added: 2.4.10
+  advanced: true
+  description: |
+    The longest wait between two join attempts.
+
+director_service.peer_reconnect_first_wait_ms:
+  type: integer
+  unit: milliseconds
+  default: 500
+  helm: components.director.peer_reconnect_first_wait_ms
+  added: 2.4.10
+  advanced: true
+  description: |
+    The wait after a seed answered with this director itself: the seed is
+    up, and the next attempt can land on another member.
+
+director_service.leave_flush_ms:
+  type: integer
+  unit: milliseconds
+  default: 500
+  helm: components.director.leave_flush_ms
+  added: 2.4.10
+  advanced: true
+  description: |
+    On SIGTERM, the time given to the removal announcement and the `QUIT`
+    lines before the director drains.
+
+director_service.peer_dial_timeout:
+  type: integer
+  unit: seconds
+  default: 10
+  helm: components.director.peer_dial_timeout
+  added: 2.4.10
+  advanced: true
+  description: |
+    The dial to a ring peer, and the dial to the director from a login
+    process, lmtp-login, jmap-login and backend-api. They read the same
+    key.
+
+director_service.dial_back_timeout:
+  type: integer
+  unit: seconds
+  default: 3
+  helm: components.director.dial_back_timeout
+  added: 2.4.10
+  advanced: true
+  description: |
+    The whole dial-back that checks a joining director controls the
+    address it claims. A single attempt; a director slower than this does
+    not join.
+
+director_service.peer_fetch_timeout:
+  type: integer
+  unit: seconds
+  default: 3
+  helm: components.director.peer_fetch_timeout
+  added: 2.4.10
+  advanced: true
+  description: |
+    The read of a peer's ring status through the admin API, for the ring
+    topology view.
+
+director_service.peer_read_deadline:
+  type: integer
+  unit: seconds
+  default: 10
+  helm: components.director.peer_read_deadline
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long a director waits for a joining peer's answer to the join
+    challenge.
+
+director_service.peer_write_deadline:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: components.director.peer_write_deadline
+  added: 2.4.10
+  advanced: true
+  description: |
+    One line or `PING` written to a ring peer.
+
+director_service.peer_quit_write_deadline:
+  type: integer
+  unit: seconds
+  default: 2
+  helm: components.director.peer_quit_write_deadline
+  added: 2.4.10
+  advanced: true
+  see_also: [director_service.peer_write_deadline]
+  description: |
+    The `QUIT` written before a deliberate close of a ring connection.
+    Load refuses a value above `peer_write_deadline`.
+
+director_service.tick_ms:
+  type: integer
+  unit: milliseconds
+  default: 1000
+  helm: components.director.tick_ms
+  added: 2.4.10
+  advanced: true
+  description: |
+    The least period of the session refresh and backend expiry passes, and
+    the pause between two attempts to reach a ring peer.
+
+director_service.user_kill_tick_min_ms:
+  type: integer
+  unit: milliseconds
+  default: 100
+  helm: components.director.user_kill_tick_min_ms
+  added: 2.4.10
+  advanced: true
+  description: |
+    The least period of the sweep that confirms a user kill.
+
+director_service.peer_probe_timeout_ms:
+  type: integer
+  unit: milliseconds
+  default: 2000
+  helm: components.director.peer_probe_timeout_ms
+  added: 2.4.10
+  advanced: true
+  description: |
+    One probe of a ring neighbour whose connection dropped, dial and
+    handshake, before it is declared dead.
 
 auth.policy.auth_policy_server_url:
   type: string

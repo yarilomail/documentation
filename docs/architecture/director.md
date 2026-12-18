@@ -184,6 +184,12 @@ The seed is polled every `seed_poll_interval` seconds (default `2`; a negative v
 - A director that closes a connection on purpose says why with `QUIT`, so the other end does not mistake it for a death.
 - On SIGTERM a director announces its own removal, sends `QUIT` on every ring connection and refuses new joins. A director killed outright is detected by its neighbours.
 
+### Time bounds
+
+Each bound of the director's own work is a key, with today's value as its default. They are rarely changed. Seconds unless the key ends in `_ms`, and each must be above `0`.
+
+<!-- @settings director_service.backend_sync_cooldown director_service.backend_tomb_ttl director_service.flush_wait_delay director_service.kick_batch_pause_ms director_service.peer_reconnect_backoff_min director_service.peer_reconnect_backoff_max director_service.peer_reconnect_first_wait_ms director_service.leave_flush_ms director_service.peer_dial_timeout director_service.dial_back_timeout director_service.peer_fetch_timeout director_service.peer_read_deadline director_service.peer_write_deadline director_service.peer_quit_write_deadline director_service.tick_ms director_service.user_kill_tick_min_ms director_service.peer_probe_timeout_ms -->
+
 ### Sharing sticky assignments
 
 On every ring connection a director sends its sticky user assignments, so a restarted director starts with the cluster's routing state, not an empty one. A new assignment made by a `LOOKUP` travels around the ring as `USER-ASSIGN`.
