@@ -717,8 +717,8 @@ yarctl backend metadata set alice@example.com INBOX \
 
 ### `backend mailbox`
 
-Retrieves the content of a stored message. The only family here that returns
-mail rather than metadata about it.
+Reads a stored message, or saves one into a folder. The only family here that
+handles mail rather than metadata about it.
 
 ```
 yarctl backend mailbox message get mime <user> <folder> --uid N | --guid G [--namespace NS] [--out FILE]
@@ -740,6 +740,38 @@ makes it safe to inspect a live mailbox.
 someone's mailbox. Treat it as you would any other tool that reads user mail:
 reach for `mime` first, and for `raw` only when the bytes themselves are the
 question.
+
+```
+yarctl backend mailbox message save <user> [--folder F] [--received T] [--guid G] [--uid N] <file|->
+```
+
+`save` stores one message, read from a file or from standard input (`-`), the
+way a delivery stores it: quota is charged, and the index, full-text search and
+threads see it. No Sieve script runs.
+
+- `--folder` is `INBOX` by default. A missing `INBOX` is made together with the
+  rest of the account's structure, as `backend user create` makes it; any other
+  missing folder is an error.
+- `--received` sets the arrival time (`INTERNALDATE`) in RFC 3339, for example
+  `2026-03-01T09:30:00Z`; the default is now.
+- `--guid` keeps a message's identity across systems: 32 hex characters. A new
+  one is made when it is not given.
+- `--uid` asks for a UID. It is taken when it is not below the folder's next
+  UID; otherwise the next UID is given instead. An import can keep its source's
+  UIDs this way only while it saves them in ascending order.
+
+The reply names the UID and GUID the message was given.
+
+With quota on, a message larger than `quota_mail_size` is refused before its
+body is read, and one that does not fit the user's quota is refused with the
+quota error. With quota off there is no size limit.
+
+```sh
+yarctl backend mailbox message save alice@example.com --folder Archive \
+  --received 2026-03-01T09:30:00Z welcome.eml
+```
+
+**Effect:** writes one message.
 
 ### `backend who`
 
