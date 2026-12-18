@@ -844,7 +844,7 @@ Moves messages to the alt (cold) tier, or back with `"reverse": true`. `before` 
 
 CLI: `yarctl backend mdbox {purge|altmove} …`
 
-## Message endpoint
+## Message endpoints
 
 ### `POST /api/backend/message/get`
 
@@ -882,6 +882,69 @@ Reply: `{"status": "ok", "uid": N, "guid": "..."}`.
 When `INBOX` has to be made first, that step answers as `user/create` does.
 
 CLI: `yarctl backend mailbox message save <user> [--folder F] [--received T] [--guid G] [--uid N] <file|->`
+
+### `POST /api/backend/message/search`
+
+Finds messages across a user's folders by a query and answers each match, as it is found. Body: `{ "user", "namespace", "query", "fields" }`. `namespace` is `personal` when empty; `fields` is optional.
+
+Folders are walked `INBOX` first, then the rest by name; a folder no key in the query can match is not opened. Nothing is changed: no flag is set and no counter moves.
+
+The reply is `application/x-ndjson`: one JSON object per line, one line per match. Without `fields` a line is `{"mailbox-guid": "...", "uid": N}`. A folder or message that cannot be read is a line of its own, `{"error": "...", "mailbox": "...", "uid": N}`, and the walk goes on; the status is already `200` by then, so read every line.
+
+| Status | When |
+|:---|:---|
+| `400` | The query or a field does not parse, or a field is not offered. The reply names it. |
+| `404` | Unknown user. |
+| `503` | The user database or the folder list is not reachable. |
+
+#### The query
+
+Keys are joined by AND; `OR` anywhere in a list makes the whole list an OR, so `a OR b` and `OR a b` are the same. `NOT key` negates, and parentheses group. Words are case-insensitive; a value with a space goes in double quotes.
+
+Every IMAP SEARCH key is read as IMAP SEARCH reads it: flags (`SEEN`, `UNSEEN`, `FLAGGED`, `DELETED`, …), `KEYWORD`, `FROM`, `TO`, `CC`, `BCC`, `SUBJECT`, `BODY`, `TEXT`, `HEADER name value`, `UID`, sequence sets, `LARGER`, `SMALLER`, `MODSEQ`, `BEFORE`, `ON`, `SINCE` and the `SENT` dates. `BODY` and `TEXT` use the full-text index when it is on.
+
+The keys that choose folders and messages across them:
+
+| Key | Matches |
+|:---|:---|
+| `MAILBOX name` | Folders by name, UTF-8. `*` and `%` are wildcards, read as LIST reads them. |
+| `X-MAILBOX name` | The same, with the name in modified UTF-7, as IMAP writes it. |
+| `MAILBOX-GUID guid` | One folder by its GUID. |
+| `GUID guid`, `X-GUID guid` | Messages by their GUID. |
+| `SAVEDBEFORE`, `SAVEDON`, `SAVEDSINCE` (and `X-` forms) | When the message was saved into this folder. A copy or move is a new save. |
+| `SAVEDATESUPPORTED` | Every message: every store answers a save date. |
+| `OLDER n`, `YOUNGER n` | Received more or less than `n` seconds ago (RFC 5032). |
+| `X-REAL-UID set` | In a virtual folder, the UID of the message a record stands for; elsewhere the UID. |
+| `OLDESTONLY` | Stops a folder's walk at its first message that does not match. |
+| `ALL` | Every message. |
+
+A date is `YYYY-MM-DD` (midnight UTC), an IMAP date (`1-Mar-2026`, a calendar day), an IMAP date-time, a unix time, or an interval back from now: `30d`, `12h`, `2w`, and `s`, `min`, `h`, `d`, `w` spelt out. A size is octets, or with `k`, `M`, `G`, `T` as powers of 1024.
+
+`FUZZY`, `MIMEPART` and `INTHREAD` are refused with the reason: IMAP SEARCH here does not read them either. `$` is refused: no search result is kept.
+
+#### Fields
+
+| Field | Value |
+|:---|:---|
+| `user`, `mailbox`, `mailbox-guid`, `seq`, `uid`, `guid` | Where the message is. |
+| `flags`, `modseq` | Its flags and mod-sequence. |
+| `size.physical`, `size.virtual` | Its size as stored, and with CRLF line ends. |
+| `date.received`, `date.sent`, `date.saved` | `YYYY-MM-DD hh:mm:ss`, UTC. `date.sent` is empty when the message has no readable `Date:`. |
+| `date.received.unixtime`, `date.sent.unixtime`, `date.saved.unixtime` | The same as unix time; `0` for no `Date:`. |
+| `hdr`, `body`, `text` | The header, the body, the whole message: bytes, base64. |
+| `text.utf8` | The message as text: each header field decoded on one line, each text part decoded from its transfer encoding and charset. Other parts keep their headers only. |
+| `body.snippet`, `body.preview` | The start of the text, made as IMAP FETCH `PREVIEW` (RFC 8970) makes it. |
+| `imap.envelope`, `imap.body`, `imap.bodystructure` | What IMAP FETCH answers for them. |
+| `pop3.uidl` | What POP3 answers to UIDL; empty outside `INBOX`. |
+| `hdr.<name>[.<filter>]` | Every header of the name, one per line, unfolded. Filters: none (as written), `utf8`, `address`, `address_name`, `address_name.utf8`. |
+| `body.<section>` | An IMAP FETCH `BODY[<section>]`, with commas for the spaces of a field list: `body.1.HEADER.FIELDS(From,To)`. Base64. |
+| `binary.<section>` | An IMAP FETCH `BINARY[<section>]`: the part with its transfer encoding undone. Base64. |
+
+A section the message does not have answers empty, as IMAP FETCH does. `mime.parts`, `refcount`, `storageid` and `pop3.order` are refused with the reason: nothing in this store stands behind them.
+
+A request with a field that reads the message's bytes is recorded on the backend, with the number of messages it read, as `message/get` is.
+
+CLI: `yarctl backend mailbox message search <user> <query...>` and `yarctl backend mailbox message fetch <user> "<fields>" <query...>`, both with `[--namespace NS]`.
 
 ## Welcome endpoints
 

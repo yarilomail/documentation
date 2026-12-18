@@ -814,6 +814,37 @@ yarctl backend mailbox message save alice@example.com --folder Archive \
 
 **Effect:** writes one message.
 
+```
+yarctl backend mailbox message search <user> <query...> [--namespace NS]
+yarctl backend mailbox message fetch  <user> "<fields>" <query...> [--namespace NS]
+```
+
+`search` finds messages across the user's folders and prints one line per
+match: the folder's GUID and the UID. `fetch` prints the fields named, one
+`field: value` line each, with a form feed between messages. Fields are one
+argument, separated by spaces. Byte fields (`hdr`, `body`, `text`,
+`body.<section>`, `binary.<section>`) are printed as they are.
+
+The query is IMAP SEARCH's keys, plus the keys that choose folders and
+messages across them: `MAILBOX` (with `*` and `%`), `MAILBOX-GUID`, `GUID`, the
+save dates `SAVEDBEFORE`, `SAVEDON`, `SAVEDSINCE`, `OLDER`, `YOUNGER` and
+`OLDESTONLY`. Dates may be typed as `2026-03-01` or as an interval such as
+`30d`; sizes as `10M`. Each word of the query is one argument, so a folder
+name with a space stays one name when the shell quotes it. Every key, field and
+form is listed under [the keys and fields `message/search` reads](/architecture/backend_api#post-api-backend-message-search).
+
+```sh
+yarctl backend mailbox message search alice@example.com MAILBOX Trash SAVEDBEFORE 30d
+yarctl backend mailbox message fetch alice@example.com "mailbox uid hdr.subject date.saved" \
+  MAILBOX INBOX FROM bob@example.com
+```
+
+A folder or message that cannot be read is printed to standard error and the
+rest still prints; the command then exits non-zero.
+
+**Effect:** reads only. As with `get`, a `fetch` of a field that reads the
+message's bytes is recorded on the backend.
+
 ### `backend who`
 
 Who is connected right now. Reads the accounting `yarilo-warden` keeps, which
