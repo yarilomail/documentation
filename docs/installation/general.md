@@ -242,6 +242,10 @@ general:
   startup_dial_retries: 3
 ```
 
+## `general.repeat_error_log_every`
+
+<!-- @settings general.repeat_error_log_every -->
+
 ## `login.login_proxy_timeout`
 
 Read by the IMAP, POP3, Submission and ManageSieve login proxies.
