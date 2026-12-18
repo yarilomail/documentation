@@ -549,7 +549,7 @@ Every lock yarilo takes has a lease and a wait, both settings. The lease is how 
 
 The thread lock's keys sit with the [threading settings for an upgrade that predates threading](/installation/migration#upgrading-a-deployment-that-predates-threading), the JMAP locks' with the [`protocol.jmap` settings](/protocols/jmap#protocol-jmap), and the file dict's with the [dict service settings](/storage/dict#the-dict-service).
 
-<!-- @settings storage.mail_lock_ttl storage.mail_lock_wait storage.maildir_uidlist_lock_wait storage.maildir_crypt_swap_lock_wait storage.index_stump_lock_wait_ms storage.index_log_lock_wait storage.index_guid_rebuild_lock_wait storage.mdbox_rebuild_lock_ttl storage.mdbox_rebuild_lock_wait storage.virtual_sync_lock_ttl storage.virtual_sync_lock_wait backend_api.index_rebuild_lock_ttl backend_api.index_rebuild_lock_wait backend_api.crypt_job_lock_ttl backend_api.crypt_job_lock_wait fts.fts_index_lock_ttl fts.fts_index_lock_wait sieve.sieve_scripts_lock_ttl -->
+<!-- @settings storage.mail_lock_ttl storage.mail_lock_wait storage.maildir_uidlist_lock_wait storage.maildir_crypt_swap_lock_wait storage.index_stump_lock_wait_ms storage.index_log_lock_wait storage.index_guid_rebuild_lock_wait storage.mdbox_rebuild_lock_ttl storage.mdbox_rebuild_lock_wait storage.virtual_sync_lock_ttl storage.virtual_sync_lock_wait backend_api.index_rebuild_lock_ttl backend_api.index_rebuild_lock_wait backend_api.crypt_job_lock_ttl backend_api.crypt_job_lock_wait backend_api.user_lock_ttl backend_api.user_lock_wait fts.fts_index_lock_ttl fts.fts_index_lock_wait sieve.sieve_scripts_lock_ttl -->
 
 ## Folder names on disk
 
