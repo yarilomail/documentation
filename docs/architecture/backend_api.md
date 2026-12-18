@@ -857,6 +857,32 @@ No flag is set and no counter moves. Every call is recorded on the backend, with
 
 CLI: `yarctl backend mailbox message get {mime|raw} <user> <folder> {--uid N | --guid G} [--namespace NS] [--out FILE]`
 
+### `POST /api/backend/message/save`
+
+Stores one message the way a delivery does: quota, index, full-text search and threads. No Sieve script runs. The body is the message itself, streamed (`yarctl` sends it as `message/rfc822`); `Content-Length` is required. Parameters go in the query:
+
+| Parameter | Meaning |
+|:---|:---|
+| `user` | Required. |
+| `folder` | `INBOX` when empty. A missing `INBOX` is made with the account's structure; any other missing folder answers `404`. |
+| `received` | Arrival time (`INTERNALDATE`), RFC 3339. Now when empty. |
+| `guid` | 32 hex characters; a new one is made when empty. |
+| `uid` | Taken when not below the folder's next UID; otherwise the next UID is given. |
+
+Reply: `{"status": "ok", "uid": N, "guid": "..."}`.
+
+| Status | When |
+|:---|:---|
+| `400` | A parameter or the folder name does not parse, `Content-Length` is missing, or the body is shorter than it. |
+| `404` | Unknown user, or a missing folder other than `INBOX`. |
+| `413` | Quota is on and the message is larger than `quota_mail_size`; answered before the body is read. |
+| `503` | The user database is not reachable. |
+| `507` | The message does not fit the user's quota. |
+
+When `INBOX` has to be made first, that step answers as `user/create` does.
+
+CLI: `yarctl backend mailbox message save <user> [--folder F] [--received T] [--guid G] [--uid N] <file|->`
+
 ## Subscriptions endpoints
 
 Per-user IMAP SUBSCRIBE state. Reuses
