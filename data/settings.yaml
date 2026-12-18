@@ -750,6 +750,17 @@ locks_client.socket:
   description: |
     Unix socket a session process dials in embedded mode.
 
+locks_client.locks_client_wait_deadline_margin:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: components.locks.client.wait_deadline_margin
+  description: |
+    How long past a waiting lock's own wait a session process keeps reading
+    yarilo-locks for the answer before it closes the connection and reports
+    the lock service unavailable. A request deadline that comes earlier
+    wins. Must be above `0`.
+
 internal_tls.enabled:
   type: boolean
   default: true
