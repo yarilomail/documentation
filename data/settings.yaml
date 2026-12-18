@@ -2223,6 +2223,70 @@ director_service.peer_probe_timeout_ms:
     One probe of a ring neighbour whose connection dropped, dial and
     handshake, before it is declared dead.
 
+director_service.peer_dial_attempts:
+  type: integer
+  default: 3
+  helm: components.director.peer_dial_attempts
+  added: 2.4.10
+  advanced: true
+  description: |
+    Dials of the right ring neighbour before it is skipped as dead. A
+    redirect to another member does not count as a failed dial.
+
+director_service.peer_probe_attempts:
+  type: integer
+  default: 3
+  helm: components.director.peer_probe_attempts
+  added: 2.4.10
+  advanced: true
+  description: |
+    Probes of a left neighbour whose connection dropped before it is
+    declared dead. Each probe is bounded by `peer_probe_timeout_ms`.
+
+director_service.backend_sync_mismatch_ticks:
+  type: integer
+  default: 2
+  helm: components.director.backend_sync_mismatch_ticks
+  added: 2.4.10
+  advanced: true
+  description: |
+    Consecutive anti-entropy ticks a backend-set mismatch with a neighbour
+    must last before this director pulls the neighbour's backend snapshot.
+    It keeps a normal propagation from triggering a pull.
+
+director_service.ring_seen_window:
+  type: integer
+  default: 4096
+  helm: components.director.ring_seen_window
+  added: 2.4.10
+  advanced: true
+  description: |
+    Ring events remembered per generation to drop a duplicate. An event
+    further behind its origin's highest is taken as seen; a larger window
+    costs more memory.
+
+director_service.domain_assign_attempts:
+  type: integer
+  default: 3
+  helm: components.director.domain_assign_attempts
+  added: 2.4.10
+  advanced: true
+  description: |
+    Under `assignment_policy: domain`, picks for a new user when a move of
+    the domain races the claim. After the last the user is pinned to the
+    last pick.
+
+director_service.backend_default_vhosts:
+  type: integer
+  default: 100
+  helm: components.director.backend_default_vhosts
+  added: 2.4.10
+  advanced: true
+  description: |
+    Ring weight of a backend that names none: one added through the admin
+    API without `vhosts`, or announced by an older director. Load refuses
+    a value above `100`.
+
 auth.policy.auth_policy_server_url:
   type: string
   default: ""
