@@ -3756,6 +3756,30 @@ backend_api.crypt_job_lock_wait:
     it; a job running on another backend keeps renewing it, and the new one is
     refused by name.
 
+backend_api.user_lock_ttl:
+  type: integer
+  unit: seconds
+  default: 30
+  helm: components.backendAPI.user_lock_ttl
+  added: 2.4.10
+  see_also: [backend_api.user_lock_wait]
+  description: |
+    Lease of the lock `yarctl backend user create` holds on one account while
+    it makes the account's mailbox structure. A held lock renews at a third of
+    its lease. Load refuses `0`.
+
+backend_api.user_lock_wait:
+  type: integer
+  unit: seconds
+  default: 35
+  helm: components.backendAPI.user_lock_wait
+  added: 2.4.10
+  see_also: [backend_api.user_lock_ttl]
+  description: |
+    How long a second `yarctl backend user create` for the same account waits
+    for that lock. Must stay above `backend_api.user_lock_ttl`, so a waiter
+    outlasts a command that died holding it.
+
 fts.fts_listen:
   type: string
   default: "127.0.0.1:9106"

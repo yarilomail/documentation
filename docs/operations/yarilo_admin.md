@@ -533,15 +533,18 @@ also removes the folder's ACL state. The rest read.
 
 ### `backend user`
 
-What the server knows about an account.
+What the server knows about an account, and the creation of its mailbox structure.
 
 ```
 yarctl backend user info    <user>
+yarctl backend user create  <user>
 yarctl backend user usage   <user>
 yarctl backend user iterate                                       # alias: list
 ```
 
 `info` prints the username, the resolved home, the effective mail and INBOX paths, the configured namespaces and - when `backend_api.auth_master_addr` points at `yarilo-auth` - the userdb block. An account userdb does not know prints `user not found`; a userdb that cannot be reached fails the command with `503`. That distinction is the useful part when an account behaves as though it does not exist.
+
+`create` makes the mailbox structure of an account the userdb knows, before its first login or delivery: the storage tree and the INBOX index entry. It fails with `409` when INBOX is already there, `404` for an account the userdb does not know (nothing is written), and `503` when the userdb or the lock does not answer. Two runs at once make the structure once; the other is told it is there. It holds a lock on the account for `backend_api.user_lock_ttl` and a second run waits `backend_api.user_lock_wait` for it. A login or a delivery makes the same structure on its own, so the command is needed only to have it ready in advance.
 
 `usage` gives per-folder message and byte totals across every namespace.
 `iterate` enumerates every username the userdb backend can list, and answers
@@ -550,10 +553,11 @@ not a local one.
 
 ```sh
 yarctl backend user info alice@example.com
+yarctl backend user create alice@example.com
 yarctl backend user usage alice@example.com
 ```
 
-**Effect:** none; all three read.
+**Effect:** `create` writes; `info`, `usage` and `iterate` read.
 
 ### `backend index`
 
