@@ -1036,6 +1036,32 @@ A folder that cannot be opened, read or written is a line with `error`, and the 
 
 CLI: `yarctl backend mailbox message flags add|remove|replace <user> "<flags>" <query...> [--namespace NS]`.
 
+### `POST /api/backend/message/deduplicate`
+
+Expunge the later copies of a message among the messages a query matches, a folder at a time, and answer each folder as it is done. Body: `{ "user", "namespace", "by_message_id", "query" }`. `namespace` is `personal` when empty. The query is [the one `message/search` reads](#the-query).
+
+- A copy is a message with the same GUID, or with `by_message_id` the same first `Message-ID` header, unfolded and trimmed. A message without one has no key and stays.
+- Only the messages the query matches are compared, and only within one folder: the first of a key in UID order stays, the later ones are expunged.
+- A message expunged since the search has no key, and the walk goes on past it.
+- A key that cannot be read stops that folder there. The copies found before it are still expunged, the folder's line carries the error, and the walk goes on to the next folder.
+- The copies go the way [`message/expunge`](#post-api-backend-message-expunge) removes messages: the quota, the full-text index, the threads and the sessions with the folder open learn of it as of any expunge.
+
+The reply is `application/x-ndjson`, one line per folder that had a copy or an error:
+
+```json
+{"mailbox": "INBOX", "mailbox-guid": "...", "expunged": 2, "failed": 0}
+```
+
+A folder that cannot be opened or read is a line with `error`, and the walk goes on. The status is already `200` by then, so read every line. Each request that expunges anything is logged on the backend with the user, `by_message_id`, the query and the number of messages.
+
+| Status | When |
+|:---|:---|
+| `400` | A query that does not parse. |
+| `404` | Unknown user. |
+| `503` | The user database or the folder list is not reachable. |
+
+CLI: `yarctl backend mailbox message deduplicate <user> [-m] <query...> [--namespace NS]`.
+
 ## Welcome endpoints
 
 ### `POST /api/backend/user/welcome`
