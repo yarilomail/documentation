@@ -4351,6 +4351,13 @@ storage.maildir_uidlist_lock_wait:
     How long a maildir writer waits for the folder's uidlist file lock, and for
     the shared crypt lock taken on it. Load refuses `0`.
 
+    A flag change (IMAP `STORE`, JMAP, POP3, `message/flags`) holds this lock,
+    and the folder's index, for as long as it renames the changed files: about
+    a second for 10,000 messages on a local disk, longer on slow storage. A
+    delivery or a sync of that folder waits meanwhile. If the renames outlast
+    this wait, the waiter fails with a lock timeout: LMTP answers with a
+    temporary error and the sender retries, so no message is lost.
+
 storage.maildir_crypt_swap_lock_wait:
   type: integer
   unit: seconds
