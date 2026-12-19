@@ -946,6 +946,38 @@ A request with a field that reads the message's bytes is recorded on the backend
 
 CLI: `yarctl backend mailbox message search <user> <query...>` and `yarctl backend mailbox message fetch <user> "<fields>" <query...>`, both with `[--namespace NS]`.
 
+### `POST /api/backend/message/expunge`
+
+Expunges every message a query matches, whatever its flags, a folder at a time, and answers each folder as it is done. Body: `{ "user", "namespace", "query", "delete_empty_folder" }`. `namespace` is `personal` when empty. The query is [the one `message/search` reads](#the-query).
+
+Two rules stop the query that would remove more than was meant. Every branch of it must name a folder with `MAILBOX` or `MAILBOX-GUID`, and every branch must also say which messages: a key that is not a folder key. `MAILBOX Trash` alone is refused; `MAILBOX Trash ALL` takes the folder's every message. `OLDESTONLY` and a negated folder key do not count as saying which messages. An `OR` needs both in each of its branches.
+
+A folder's matches are removed under one hold of the folder, as an IMAP `EXPUNGE` removes them: quota, the full-text index, threads and the other sessions on the folder see the change. A message a client removed after the walk found it is not counted as a failure.
+
+The reply is `application/x-ndjson`, one line per folder that had a match:
+
+```json
+{"mailbox": "Trash", "mailbox-guid": "...", "expunged": 12, "failed": 0, "deleted": false}
+```
+
+`failed` counts the matches that could not be removed. A folder that cannot be opened or read is a line `{"mailbox": "...", "error": "..."}`, and the walk goes on to the next folder; the status is already `200` by then, so read every line. Each request that removes anything is logged on the backend with the user, the query and the number of messages.
+
+| Status | When |
+|:---|:---|
+| `400` | The query does not parse, or it breaks one of the two rules. The reply names the rule. |
+| `404` | Unknown user. |
+| `503` | The user database or the folder list is not reachable. |
+
+#### Deleting the emptied folders
+
+With `delete_empty_folder`, a folder the expunge left with no message is deleted and unsubscribed. `INBOX` is never deleted, and neither is a folder in which a match failed.
+
+The delete takes only an empty folder: it holds the folder's saves, counts its messages under that hold, and deletes it only when there are none. A message delivered or saved between the expunge and the delete keeps the folder and itself; the line then says `"deleted": false`, with no error. A folder that has folders under it stays as a name that cannot be selected, and the folders under it are kept whole, as with [`folder/delete`](#post-api-backend-folder-delete).
+
+Trash, Junk and the other special-use folders are deleted like any other. When the namespace configures one with `auto` (see [Namespaces](/storage/namespace#configured-mailboxes-mailboxes)), it shows in `folder/list` under `not_created` after the delete, and the next IMAP, JMAP or LMTP open of the account makes it again, empty, with its attribute and subscription. The backend API does not make it.
+
+CLI: `yarctl backend mailbox message expunge <user> [-d] <query...> [--namespace NS]`.
+
 ## Welcome endpoints
 
 ### `POST /api/backend/user/welcome`

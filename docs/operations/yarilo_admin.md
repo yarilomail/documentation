@@ -845,6 +845,32 @@ rest still prints; the command then exits non-zero.
 **Effect:** reads only. As with `get`, a `fetch` of a field that reads the
 message's bytes is recorded on the backend.
 
+```
+yarctl backend mailbox message expunge <user> [-d] <query...> [--namespace NS]
+```
+
+Expunges every message the query matches, whatever its flags, and prints one
+line per folder as it is done: `Trash: 12 expunged`. The query is the one
+`search` takes. Every branch of it must name a folder (`MAILBOX` or
+`MAILBOX-GUID`) and something besides the folder, so `MAILBOX Trash` alone is
+refused; `ALL` takes a folder's every message.
+
+`-d` also deletes and unsubscribes each folder the expunge left empty; the line
+then ends with `, folder deleted`. `INBOX` is never deleted. A folder something
+arrived in after the expunge is kept. A configured folder such as Trash is made
+again, empty, by the user's next IMAP, JMAP or LMTP session. The rules in full
+are under [what `message/expunge` refuses and deletes](/architecture/backend_api#post-api-backend-message-expunge).
+
+```sh
+yarctl backend mailbox message expunge alice@example.com MAILBOX Trash SAVEDBEFORE 30d
+yarctl backend mailbox message expunge alice@example.com -d MAILBOX "Old*" ALL
+```
+
+A folder that failed, whole or in part, is printed to standard error and the
+rest still runs; the command then exits non-zero.
+
+**Effect:** removes messages, and with `-d` folders. Not undone.
+
 ### `backend who`
 
 Who is connected right now. Reads the accounting `yarilo-warden` keeps, which
