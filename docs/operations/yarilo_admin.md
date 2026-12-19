@@ -791,8 +791,10 @@ way a delivery stores it: quota is charged, and the index, full-text search and
 threads see it. No Sieve script runs.
 
 - `--folder` is `INBOX` by default. A missing `INBOX` is made together with the
-  rest of the account's structure, as `backend user create` makes it; any other
-  missing folder is an error.
+  rest of the account's structure, as `backend user create` makes it. A missing
+  mailbox the namespace configures with `auto`, such as Trash, is made as a
+  session makes it, subscribed for `auto: subscribe`. Any other missing folder
+  is an error.
 - `--received` sets the arrival time (`INTERNALDATE`) in RFC 3339, for example
   `2026-03-01T09:30:00Z`; the default is now.
 - `--guid` keeps a message's identity across systems: 32 hex characters. A new
@@ -858,7 +860,8 @@ refused; `ALL` takes a folder's every message.
 `-d` also deletes and unsubscribes each folder the expunge left empty; the line
 then ends with `, folder deleted`. `INBOX` is never deleted. A folder something
 arrived in after the expunge is kept. A configured folder such as Trash is made
-again, empty, by the user's next IMAP, JMAP or LMTP session. The rules in full
+again, empty, by the user's next IMAP, JMAP or LMTP session, or by a `save`,
+`copy` or `move` into it. The rules in full
 are under [what `message/expunge` refuses and deletes](/architecture/backend_api#post-api-backend-message-expunge).
 
 ```sh
@@ -870,6 +873,36 @@ A folder that failed, whole or in part, is printed to standard error and the
 rest still runs; the command then exits non-zero.
 
 **Effect:** removes messages, and with `-d` folders. Not undone.
+
+```
+yarctl backend mailbox message copy <user> <destination> [--source-user U] <query...> [--namespace NS]
+yarctl backend mailbox message move <user> <destination> [--source-user U] <query...> [--namespace NS]
+```
+
+`copy` and `move` take every message the query matches into the user's
+destination folder and print one line per source folder as it is done:
+`INBOX: 3 copied` or `INBOX: 3 moved`. The messages keep their flags, keywords,
+received date and GUID. The query is the one `search` takes; a `move` is held
+to the rules of `expunge`, so every branch must name a folder and something
+besides it.
+
+The destination must exist, unless it is `INBOX` or a mailbox the namespace
+configures, which is made. It is never read as a source of its own user's
+request. `--source-user` takes the messages from another user's folders; a
+`move` then takes them out of that user's mailbox. Quota is counted once per
+source folder, against the destination: a folder that does not fit is copied
+or moved not at all. The rules in full are under
+[what `message/copy` and `message/move` take and make](/architecture/backend_api#post-api-backend-message-copy-and-post-api-backend-message-move).
+
+```sh
+yarctl backend mailbox message copy alice@example.com Archive MAILBOX INBOX BEFORE 2026-01-01
+yarctl backend mailbox message move alice@example.com INBOX --source-user old@example.com MAILBOX "*" ALL
+```
+
+A folder that failed, whole or in part, is printed to standard error and the
+rest still runs; the command then exits non-zero.
+
+**Effect:** writes messages, and a `move` removes them from their source.
 
 ### `backend who`
 

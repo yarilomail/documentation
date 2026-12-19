@@ -864,7 +864,7 @@ Stores one message the way a delivery does: quota, index, full-text search and t
 | Parameter | Meaning |
 |:---|:---|
 | `user` | Required. |
-| `folder` | `INBOX` when empty. A missing `INBOX` is made with the account's structure; any other missing folder answers `404`. |
+| `folder` | `INBOX` when empty. A missing `INBOX` is made with the account's structure, and a missing mailbox the namespace configures with `auto` is made as a session's open makes it ([below](#configured-mailboxes-on-a-write)); any other missing folder answers `404`. |
 | `received` | Arrival time (`INTERNALDATE`), RFC 3339. Now when empty. |
 | `guid` | 32 hex characters; a new one is made when empty. |
 | `uid` | Taken when not below the folder's next UID; otherwise the next UID is given. |
@@ -874,10 +874,10 @@ Reply: `{"status": "ok", "uid": N, "guid": "..."}`.
 | Status | When |
 |:---|:---|
 | `400` | A parameter or the folder name does not parse, `Content-Length` is missing, or the body is shorter than it. |
-| `404` | Unknown user, or a missing folder other than `INBOX`. |
+| `404` | Unknown user, or a missing folder that is neither `INBOX` nor configured. |
 | `413` | Quota is on and the message is larger than `quota_mail_size`; answered before the body is read. |
 | `503` | The user database is not reachable. |
-| `507` | The message does not fit the user's quota. |
+| `507` | The message does not fit the user's quota, or a configured mailbox cannot be made under `quota_mailbox_count`. |
 
 When `INBOX` has to be made first, that step answers as `user/create` does.
 
@@ -974,9 +974,42 @@ With `delete_empty_folder`, a folder the expunge left with no message is deleted
 
 The delete takes only an empty folder: it holds the folder's saves, counts its messages under that hold, and deletes it only when there are none. A message delivered or saved between the expunge and the delete keeps the folder and itself; the line then says `"deleted": false`, with no error. A folder that has folders under it stays as a name that cannot be selected, and the folders under it are kept whole, as with [`folder/delete`](#post-api-backend-folder-delete).
 
-Trash, Junk and the other special-use folders are deleted like any other. When the namespace configures one with `auto` (see [Namespaces](/storage/namespace#configured-mailboxes-mailboxes)), it shows in `folder/list` under `not_created` after the delete, and the next IMAP, JMAP or LMTP open of the account makes it again, empty, with its attribute and subscription. The backend API does not make it.
+Trash, Junk and the other special-use folders are deleted like any other. When the namespace configures one with `auto` (see [Namespaces](/storage/namespace#configured-mailboxes-mailboxes)), it shows in `folder/list` under `not_created` after the delete. The next IMAP, JMAP or LMTP open of the account makes it again, empty, with its attribute and subscription, and so does a `message/save`, `message/copy` or `message/move` into it. Nothing else in the backend API makes it.
 
 CLI: `yarctl backend mailbox message expunge <user> [-d] <query...> [--namespace NS]`.
+
+### `POST /api/backend/message/copy` and `POST /api/backend/message/move`
+
+Copy or move every message a query matches into one folder of the user, a source folder at a time, and answer each source folder as it is done. Body: `{ "user", "namespace", "destination", "source_user", "query" }`. `namespace` is `personal` when empty, for the destination and the source alike. The query is [the one `message/search` reads](#the-query).
+
+- `destination` is a folder of `user`. A missing one that is `INBOX` or configured is made first ([below](#configured-mailboxes-on-a-write)); any other missing destination answers `404`.
+- `source_user` takes the messages from that user's folders; empty is `user`'s own. The request is routed to the backend of `user`.
+- The destination is never a source of its own user's request: a copy would double it and a move would put it onto itself. This differs from the reference, which reads the destination as a source too.
+- A copy keeps each message's flags, keywords, received date and GUID, as IMAP `COPY` does. The query is not held to any rule: a copy removes nothing.
+- A move is IMAP `MOVE` for each source folder: a message leaves its folder only after it is in the destination. It removes what it takes, so its query is held to [the two rules of `message/expunge`](#post-api-backend-message-expunge).
+- Quota is counted once per source folder's batch, against the destination. A batch that does not fit copies or moves nothing of that folder. Between two users a move adds to the destination's usage and takes it off the source's.
+
+The reply is `application/x-ndjson`, one line per source folder that had a match:
+
+```json
+{"mailbox": "INBOX", "mailbox-guid": "...", "copied": 3, "failed": 0}
+{"mailbox": "Archive", "mailbox-guid": "...", "moved": 0, "failed": 2, "error": "Quota exceeded"}
+```
+
+`copied` (or `moved`) counts what reached the destination and `failed` what did not; a line with `error` says why. A folder that cannot be opened or read is a line `{"mailbox": "...", "error": "..."}`, and the walk goes on to the next folder. The status is already `200` by then, so read every line. Each request that copies or moves anything is logged on the backend with the user, the source user, the destination, the query and the number of messages.
+
+| Status | When |
+|:---|:---|
+| `400` | No destination, a query that does not parse, or a move whose query breaks a rule. |
+| `404` | Unknown user or source user, or a missing destination that is neither `INBOX` nor configured. |
+| `503` | The user database or the folder list is not reachable. |
+| `507` | A configured destination cannot be made under `quota_mailbox_count`. |
+
+CLI: `yarctl backend mailbox message copy|move <user> <destination> [--source-user U] <query...> [--namespace NS]`.
+
+#### Configured mailboxes on a write
+
+`message/save`, `message/copy` and `message/move` make a missing destination when the account has it by configuration: `INBOX`, made with the account's structure as `user/create` makes it, or a mailbox the namespace sets to `auto: create` or `auto: subscribe` (see [Namespaces](/storage/namespace#configured-mailboxes-mailboxes)). It is made the way an IMAP, JMAP or LMTP open makes it: the folder, its ACL, the change notice to other sessions, and the subscription for `auto: subscribe`; its special use is the configured one. Any other missing folder is not made, and the request writes nothing.
 
 ## Welcome endpoints
 
