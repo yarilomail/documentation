@@ -843,6 +843,16 @@ Until an entry runs out or is flushed, yarilo answers from it:
 - With a negative lifetime above 0, a user created after a refused delivery is
   still refused for that long.
 
+### How full it is
+
+`yarctl auth cache status` prints the hits and misses of the `yarilo-auth` pod
+that answered, and how many positive and negative entries the cache holds and
+their size against its maximum
+([yarctl](/operations/yarilo_admin#auth)). `--reset` zeroes the two counters
+and keeps the entries. On `redis` the entries are shared by every replica and
+the command gives only the pod's own counters; the lookups of all replicas are
+in `yarilo_auth_cache_lookups_total`.
+
 ### Flushing
 
 `yarctl auth cache flush [<user-mask> …]` evicts entries at once, both kinds,

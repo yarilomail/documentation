@@ -11,7 +11,7 @@ Unified operator CLI for yarilo. Three top-level planes:
 |:---|:---|:---|
 | `director` | `yarilo-director` `:9103` | ring, backends, per-user routing |
 | `backend` | `yarilo-backend-api` `:9105` | per-account storage state: dict, acl, quota, folder, user, index, mdbox, subscriptions, specialuse, metadata, mailbox, who, sessions, fts, warden |
-| `auth` | `yarilo-backend-api` `:9105`, which passes the request to `yarilo-auth` | auth cache flush; SCRAM verifiers are derived locally |
+| `auth` | `yarilo-backend-api` `:9105`, which passes the request to `yarilo-auth` | password tests, passdb lookup, auth cache status and flush; SCRAM verifiers are derived locally |
 
 The `director` and `backend` planes speak JSON over HTTP with Bearer-token auth; an IP allow-list can be added on top. The director API is always plain HTTP. The backend API serves HTTPS when internal TLS is on; the chart then sets `YARILO_ADMIN_TLS_*` for `yarctl`, and the `--tls-*` flags do the same by hand. See [Director API](/architecture/director_api) and [Backend API](/architecture/backend_api) for the wire references.
 
@@ -536,14 +536,14 @@ also removes the folder's ACL state. The rest read.
 What the server knows about an account, the creation of its mailbox structure, and its welcome message.
 
 ```
-yarctl backend user info    <user>
+yarctl backend user info    <user|mask> ... [--field F]
 yarctl backend user create  <user>
 yarctl backend user welcome <user>
 yarctl backend user usage   <user>
 yarctl backend user iterate                                       # alias: list
 ```
 
-`info` prints the username, the resolved home, the effective mail and INBOX paths, the configured namespaces and - when `backend_api.auth_master_addr` points at `yarilo-auth` - the userdb block. An account userdb does not know prints `user not found`; a userdb that cannot be reached fails the command with `503`. That distinction is the useful part when an account behaves as though it does not exist.
+`info` prints the username, the resolved home, the effective mail and INBOX paths, the configured namespaces and - when `backend_api.auth_master_addr` points at `yarilo-auth` - the userdb block. An account userdb does not know prints `user not found`; a userdb that cannot be reached fails the command with `503`. That distinction is the useful part when an account behaves as though it does not exist. A name with `*` or `?` is a mask over the users `iterate` lists, and `info` answers each that matches. `--field home` prints only that value, one line per user, from the answer or from its userdb block.
 
 `create` makes the mailbox structure of an account the userdb knows, before its first login or delivery: the storage tree and the INBOX index entry. It fails with `409` when INBOX is already there, `404` for an account the userdb does not know (nothing is written), and `503` when the userdb or the lock does not answer. Two runs at once make the structure once; the other is told it is there. It holds a lock on the account for `backend_api.user_lock_ttl` and a second run waits `backend_api.user_lock_wait` for it. A login or a delivery makes the same structure on its own, so the command is needed only to have it ready in advance.
 
@@ -1064,9 +1064,56 @@ rewrite key files; `status`, `keys`, `list`, `export` and `--dry-run` read only.
 Queries and utilities against `yarilo-auth`.
 
 ```
+yarctl auth test   <user> [--mech M] [--master-user U] [-x key=value ...]
+yarctl auth login  <user> [--mech M] [--master-user U] [-x key=value ...]
+yarctl auth lookup <user|mask> ... [--field F] [-x key=value ...]
+yarctl auth cache status [--reset]
 yarctl auth cache flush [<user-mask> ...]
 yarctl auth scram-verifier [--mech sha256|sha1] [--iterations N] [--password X]
 ```
+
+`test` tries a password the way a login does and prints the verdict and the
+fields the login gets: `passdb: alice@example.com auth succeeded`, then the
+fields, a secret one with an empty value. The password is read from standard
+input, never from the arguments. On a terminal yarctl prompts with the echo
+off, and puts the echo back after the line, an interrupt included. From a pipe
+it reads one line. `--mech` is `PLAIN` (the default), `LOGIN`, `SCRAM-SHA-1`
+or `SCRAM-SHA-256`. `--master-user` logs in as the user with that master
+user's password. `-x` passes what a login proxy passes: `service=` (default
+`imap`), `local_ip=` and `remote_ip=`. Give the client's address with
+`remote_ip=` to test a rule that depends on it. The failure delay and the
+penalty of `yarilo-auth` apply to the test as to a login from that address,
+and without it they count against the backend pod.
+
+`login` is the test followed by the userdb lookup a session makes after it, and
+prints the userdb's fields too.
+
+`lookup` prints what the passdb holds for each user without a password: the
+password's scheme (`password={SHA512-CRYPT}`, never the hash), the extra
+fields, and a secret field as `(hidden)`. A name with `*` or `?` is a mask over
+the users the userdb lists. `--field password` prints that one value, one line
+per user.
+
+`cache status` prints the counters of the `yarilo-auth` pod that answered:
+`pod=`, `hits=`, `misses=`, `hit_ratio_percent=`, then the positive and
+negative entries, their sizes, and the used and maximum size. `--reset` zeroes
+the hit and miss counters and leaves the entries. With `cache.driver: redis` it
+prints the pod's own counters and says the entries are shared in Redis: no pod
+counts them.
+
+```sh
+yarctl auth test alice@example.com -x service=imap -x remote_ip=192.0.2.10
+yarctl auth login alice@example.com --mech SCRAM-SHA-256
+yarctl auth lookup '*@example.com' --field password
+yarctl auth cache status --reset
+```
+
+`test`, `login` and `lookup` exit `77` when the password is refused, `75` on a
+temporary failure or when `yarilo-auth` is not reachable, and `67` for a user no
+passdb (or for `login`, the userdb) knows. Each test leaves a log line on the
+backend API with the user, the service, the addresses and the verdict, never
+the password. The rules in full are under
+[what the password tests run and answer](/architecture/backend_api#password-tests).
 
 `cache flush` evicts auth-cache entries matching the masks, the login answers
 and the user records alike, and prints how many it removed; **no mask flushes
@@ -1096,15 +1143,17 @@ kubectl -n <namespace> exec <release>-backend-0 -c yarilo-backend-api -- \
 ```
 
 It prints `3 cache entries flushed matching: [alice@example.com]`. A backend
-container serves the backend plane, and the `auth cache` commands are the one
-part of another plane it runs, because its own API serves them.
+container serves the backend plane, and the `auth cache`, `auth test`,
+`auth login` and `auth lookup` commands are the part of another plane it runs,
+because its own API serves them.
 
 **Who can flush:** anyone holding the backend API token, as for every other
 operation of that API. The API has no separate rights per operation, so one
 authenticated request can flush the whole cache.
 
 **Effect:** `cache flush` discards cached lookups; the next authentication goes
-to the userdb.
+to the userdb. `cache status --reset` zeroes two counters. `test` and `login`
+count as logins for the failure delay and the penalty. The rest read.
 
 ### `warden`
 

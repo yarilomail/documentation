@@ -1301,6 +1301,88 @@ Anyone holding the API token can call it, as every other endpoint here; one requ
 
 CLI: `yarctl auth cache flush [<user-mask> ...]`; no mask sends `all`.
 
+### `POST /api/backend/auth/cache/status`
+
+The cache's counters and fill, from the `yarilo-auth` pod that answered. Body: `{ "reset": true }` zeroes the hit and miss counters after reading them and leaves every entry; an empty body only reads.
+
+```json
+{"pod": "yarilo-auth-6d8f7-x2k4q", "entries_shared": false, "hits": 812, "misses": 97, "hit_ratio_percent": 89,
+ "pos_entries": 140, "neg_entries": 12, "pos_size": 61440, "neg_size": 3072, "used_size": 64512, "max_size": 16777216}
+```
+
+- The counters are that pod's own: with several `yarilo-auth` replicas, each counts the lookups it served.
+- `hit_ratio_percent` is 0 while both counters are 0.
+- Positive entries are logins that succeeded and users the userdb knows; negative ones are refusals and unknown users. Sizes are the cache's own estimate, in bytes, against `max_size`.
+- With `cache.driver: redis` the entries live in Redis, shared by every replica, and no pod counts them: the answer is `pod`, `hits`, `misses`, `hit_ratio_percent` and `entries_shared: true`, without the entry and size fields. The cache's fill is in Redis, and the lookups of all replicas are in `yarilo_auth_cache_lookups_total`.
+
+| Status | Meaning |
+|:---|:---|
+| 200 | the counters, as above |
+| 502 | `yarilo-auth` refused the request |
+| 503 | `backend_api.auth_master_addr` is not configured, or the `yarilo-auth` pod that answered runs an older release that does not know the request (during a rollout) |
+
+CLI: `yarctl auth cache status [--reset]`.
+
+## Password tests
+
+Three routes that show what a login would get, for an account that cannot log in or logs in where it should not. The account is named in `login`, not `user`, so the request is not forwarded to the backend that keeps the account's mail: any backend-api answers it.
+
+The test and the login test run on `yarilo-auth`'s client listener (`auth_service`), the one a login proxy authenticates on, so `yarilo-auth` treats them as logins. Its failure delay and its penalty apply to a test as to a login from the same address. A test without `remote_ip` counts against the backend-api pod's own address. backend-api dials that listener when a test first needs it, and again after a failed dial, and only when `backend_api.auth_master_addr` is set. Without it the test routes answer `503`.
+
+Each test and login test leaves one log line on backend-api, `backendapi: password test`, with the account, the service, both addresses, the master user, the mechanism and the verdict. The password is in no answer and in no log line.
+
+### `POST /api/backend/auth/test`
+
+Body: `{ "login", "password", "mechanism", "master_user", "info" }`.
+
+- `mechanism` is `PLAIN` (the default), `LOGIN`, `SCRAM-SHA-1` or `SCRAM-SHA-256`: the mechanisms a password drives. Any other, a token mechanism included, is `400` naming the four. With SCRAM the server's final signature is checked too.
+- `master_user` logs in as `login` with the master user's password, as a master login does; it needs `PLAIN`.
+- `info` passes what a login proxy passes: `service` (default `imap`), `local_ip` and `remote_ip`. Any other key is `400` naming it.
+
+The answer:
+
+```json
+{"result": "ok", "user": "alice@example.com", "fields": [["proxy", "y"], ["pass", ""]]}
+{"result": "failed", "reason": "authentication failed"}
+```
+
+- `fields` are what the login gets with its success, in the order `yarilo-auth` sent them.
+- A field that carries a secret is named with an empty value: `pass`, and any field whose name contains `password`, `secret`, `token` or `key`.
+- The session token a successful login is given is retired at once: no session follows a test.
+- A refused password is `200` with `result: failed`, the same answer for an unknown account.
+
+### `POST /api/backend/auth/login`
+
+The test, then the userdb lookup a session makes after a login, with the same `service`. Same body. A success adds `userdb`, the userdb's fields for the account the login resolved to, with secret fields empty as above; a failure answers as the test does, without `userdb`. `404` is an account the passdb accepted and the userdb does not know.
+
+### `POST /api/backend/auth/lookup`
+
+What the passdb holds for accounts, read without a password. Body: `{ "logins": ["alice@example.com", "*@gone.example"], "info": {…} }`, `info` as for the test.
+
+- A name with `*` or `?` is a mask over the accounts the userdb lists. A userdb that cannot list answers a mask with `503`.
+- Each account is answered by the first passdb in the chain that knows it, with the values in `info` bound as a login would bind them.
+- `password` is the stored password's scheme alone, `{SHA512-CRYPT}`, never the hash.
+- `fields` are the passdb's extra fields; `userdb_` fields are the userdb's and are left out.
+- Secret fields are listed by name in `hidden`.
+- A SQL row that is disabled is answered with its `enabled` column, so the answer shows why logins fail.
+
+```json
+[{"login": "alice@example.com", "found": true, "password": "{SHA512-CRYPT}", "fields": [["home", "/home/alice"], ["proxy", "y"]], "hidden": ["pass"]}]
+```
+
+An account no passdb knows is `"found": false`; a single name without a mask is `404` instead. A passdb that fails for one account puts the reason in that account's `error`, and the others are still answered.
+
+| Status | Meaning, for the three routes |
+|:---|:---|
+| 200 | the answer, as above |
+| 400 | no `login` or `logins`, a mechanism a password does not drive, `master_user` with another mechanism than `PLAIN`, or an `info` key other than the three |
+| 404 | `login`: the userdb does not know the account. `lookup`: no passdb knows the one account named |
+| 501 | `lookup`: no passdb in the chain can be read without a password (an OAuth2 passdb only verifies) |
+| 502 | `test`, `login`: `yarilo-auth` failed the request |
+| 503 | the client or master listener is not reachable or not configured, a temporary failure, or a `yarilo-auth` pod of an older release that does not know the request (during a rollout) |
+
+CLI: `yarctl auth test`, `yarctl auth login` and `yarctl auth lookup`.
+
 ## Full-text search endpoints
 
 All four take query parameters and reach `yarilo-fts`. GUID and UIDVALIDITY are resolved from the index, so callers name only the user and folder. Each answers `501` when backend-api has no `fts_addr`, and `502` when the FTS service fails.
