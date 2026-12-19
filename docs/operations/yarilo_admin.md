@@ -927,6 +927,28 @@ command then exits non-zero.
 
 **Effect:** changes flags. Not undone.
 
+```
+yarctl backend mailbox message deduplicate <user> [-m] <query...> [--namespace NS]
+```
+
+`deduplicate` expunges the later copies of a message among the messages the
+query matches, within each folder, and prints one line per folder:
+`INBOX: 2 expunged`. A copy has the same message GUID, or with `-m` the same
+`Message-ID` header; the first in UID order stays. A message with no
+`Message-ID` is never a copy under `-m`. The query is the one `search` takes.
+The rules in full are under
+[what `message/deduplicate` counts as a copy](/architecture/backend_api#post-api-backend-message-deduplicate).
+
+```sh
+yarctl backend mailbox message deduplicate alice@example.com MAILBOX INBOX ALL
+yarctl backend mailbox message deduplicate alice@example.com -m MAILBOX "*" ALL
+```
+
+A folder that failed is printed to standard error and the rest still runs; the
+command then exits non-zero.
+
+**Effect:** removes messages. Not undone.
+
 ### `backend who`
 
 Who is connected right now. Reads the accounting `yarilo-warden` keeps, which
