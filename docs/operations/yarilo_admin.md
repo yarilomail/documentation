@@ -904,6 +904,29 @@ rest still runs; the command then exits non-zero.
 
 **Effect:** writes messages, and a `move` removes them from their source.
 
+```
+yarctl backend mailbox message flags add|remove|replace <user> "<flags>" <query...> [--namespace NS]
+```
+
+`flags` changes the flags of every message the query matches and prints one
+line per folder as it is done: `INBOX: 3 changed`. The flags are one quoted
+argument, separated by spaces. A word with a backslash is a system flag
+(`\Seen`, `\Answered`, `\Flagged`, `\Deleted`, `\Draft`), any other a
+keyword. `replace` with an empty list clears them all. The query is the one
+`search` takes. Sessions with the folder open see the change at once. The
+rules in full are under
+[what `message/flags` changes and refuses](/architecture/backend_api#post-api-backend-message-flags).
+
+```sh
+yarctl backend mailbox message flags add alice@example.com '\Seen' MAILBOX INBOX BEFORE 2026-01-01
+yarctl backend mailbox message flags remove alice@example.com '\Flagged $Important' MAILBOX "*" ALL
+```
+
+A folder that failed is printed to standard error and the rest still runs; the
+command then exits non-zero.
+
+**Effect:** changes flags. Not undone.
+
 ### `backend who`
 
 Who is connected right now. Reads the accounting `yarilo-warden` keeps, which

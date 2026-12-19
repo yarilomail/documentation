@@ -1011,6 +1011,31 @@ CLI: `yarctl backend mailbox message copy|move <user> <destination> [--source-us
 
 `message/save`, `message/copy` and `message/move` make a missing destination when the account has it by configuration: `INBOX`, made with the account's structure as `user/create` makes it, or a mailbox the namespace sets to `auto: create` or `auto: subscribe` (see [Namespaces](/storage/namespace#configured-mailboxes-mailboxes)). It is made the way an IMAP, JMAP or LMTP open makes it: the folder, its ACL, the change notice to other sessions, and the subscription for `auto: subscribe`; its special use is the configured one. Any other missing folder is not made, and the request writes nothing.
 
+### `POST /api/backend/message/flags`
+
+Change the flags of every message a query matches, a folder at a time, and answer each folder as it is done. Body: `{ "user", "namespace", "op", "flags", "query" }`. `namespace` is `personal` when empty. The query is [the one `message/search` reads](#the-query).
+
+- `op` is `add`, `remove` or `replace`, as IMAP `STORE` `+FLAGS`, `-FLAGS` and `FLAGS`. `add` and `remove` need at least one flag; `replace` with none clears every flag and keyword.
+- A flag that starts with a backslash is a system flag: `\Answered`, `\Flagged`, `\Deleted`, `\Seen` or `\Draft`, in any case. Any other is a keyword, and must be an IMAP atom. `\Recent` and any other system flag are refused.
+- Each folder's change is one `STORE` over its matches: one transaction in the index, the change notice to the sessions that have the folder open, and the flags written to the store (for maildir, the file names). A second change of the same folder waits for the first.
+- The query is not held to the rules of `message/expunge`: a change of flags removes nothing.
+
+The reply is `application/x-ndjson`, one line per folder that had a match:
+
+```json
+{"mailbox": "INBOX", "mailbox-guid": "...", "changed": 3}
+```
+
+A folder that cannot be opened, read or written is a line with `error`, and the walk goes on to the next folder. The status is already `200` by then, so read every line. Each request that changes anything is logged on the backend with the user, the operation, the flags, the query and the number of messages.
+
+| Status | When |
+|:---|:---|
+| `400` | An unknown `op`, no flags for `add` or `remove`, a refused flag, or a query that does not parse. |
+| `404` | Unknown user. |
+| `503` | The user database or the folder list is not reachable. |
+
+CLI: `yarctl backend mailbox message flags add|remove|replace <user> "<flags>" <query...> [--namespace NS]`.
+
 ## Welcome endpoints
 
 ### `POST /api/backend/user/welcome`
