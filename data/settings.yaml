@@ -3262,6 +3262,26 @@ components.backendAPI.autoexpungeJob.backoffLimit:
     Retries of a failed run before the next scheduled time. With `0`, a run
     where any user failed waits for the next schedule.
 
+components.backendAPI.autoexpungeJob.successfulJobsHistoryLimit:
+  source: chart
+  type: integer
+  default: 1
+  added: 2.4.10
+  advanced: true
+  description: |
+    How many finished successful runs Kubernetes keeps, with their pods and
+    logs, before removing the oldest.
+
+components.backendAPI.autoexpungeJob.failedJobsHistoryLimit:
+  source: chart
+  type: integer
+  default: 3
+  added: 2.4.10
+  advanced: true
+  description: |
+    How many failed runs Kubernetes keeps, with their pods and logs, so the
+    reason can be read with `kubectl logs`.
+
 storage.mdbox_rotate_size:
   type: string
   default: 10M

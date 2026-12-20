@@ -217,7 +217,7 @@ folder, and the counter `yarilo_autoexpunge_messages_total` counts the
 messages by `trigger` (`imap`, `pop3`, `lmtp`, `command`) and `rule` (`age`,
 `count`).
 
-<!-- @settings storage.autoexpunge_batch storage.autoexpunge_rename_stamp_skew components.backendAPI.autoexpungeJob.schedule components.backendAPI.autoexpungeJob.timeZone components.backendAPI.autoexpungeJob.startingDeadlineSeconds components.backendAPI.autoexpungeJob.activeDeadlineSeconds components.backendAPI.autoexpungeJob.backoffLimit -->
+<!-- @settings storage.autoexpunge_batch storage.autoexpunge_rename_stamp_skew components.backendAPI.autoexpungeJob.schedule components.backendAPI.autoexpungeJob.timeZone components.backendAPI.autoexpungeJob.startingDeadlineSeconds components.backendAPI.autoexpungeJob.activeDeadlineSeconds components.backendAPI.autoexpungeJob.backoffLimit components.backendAPI.autoexpungeJob.successfulJobsHistoryLimit components.backendAPI.autoexpungeJob.failedJobsHistoryLimit -->
 
 > **Behaviour change.** Earlier versions subscribed every folder a client
 > selected. They no longer do: a subscription comes only from `SUBSCRIBE`, or
