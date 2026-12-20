@@ -1062,6 +1062,40 @@ A folder that cannot be opened or read is a line with `error`, and the walk goes
 
 CLI: `yarctl backend mailbox message deduplicate <user> [-m] <query...> [--namespace NS]`.
 
+## Autoexpunge endpoints
+
+### `POST /api/backend/autoexpunge/run`
+
+Runs one user's [expunge rules](/storage/namespace#expunge-rules) in every
+namespace that has some, as a session's end does.
+
+```json
+{"user": "alice@example.com"}
+```
+
+```json
+{
+  "user": "alice@example.com",
+  "rules": 2,
+  "expunged": 12,
+  "busy": false,
+  "no_home": false,
+  "folders": [
+    {"namespace": "personal", "folder": "Trash", "expunged": 9, "by_count": 0, "by_age": 9},
+    {"namespace": "personal", "folder": "Junk", "expunged": 3, "by_count": 0, "by_age": 3}
+  ]
+}
+```
+
+- `rules`: how many rules the user's namespaces have; `0` means nothing to run.
+- `busy`: another process holds the user's lock and the rules were skipped.
+- `no_home`: the user's mail home is not there yet; nothing is made.
+- A folder that failed has an `error` and counts nothing.
+
+`400` without `user`, `404` for a user the userdb does not know, `503` when
+the userdb did not answer. The CLI is
+[`yarctl backend autoexpunge run`](/operations/yarilo_admin#backend-autoexpunge).
+
 ## Welcome endpoints
 
 ### `POST /api/backend/user/welcome`

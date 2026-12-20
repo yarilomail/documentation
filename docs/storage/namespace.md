@@ -163,6 +163,62 @@ both values. `special_use` outside the personal namespace refuses startup.
 as present, with their special use, and makes nothing. It is a read. See
 [BACKEND-API](/architecture/backend_api).
 
+### Expunge rules
+
+A folder can remove its own old mail: Trash after 30 days, Junk after two
+weeks, or a folder that keeps only its newest thousand messages.
+
+```yaml
+    mailboxes:
+      Trash: { auto: subscribe, special_use: "\\Trash", autoexpunge: 30d }
+      Junk:  { auto: subscribe, special_use: "\\Junk",  autoexpunge: 2w }
+      Alerts: { auto: create, autoexpunge_max_mails: 1000 }
+      "Archive/*": { auto: "no", autoexpunge: 52w }
+```
+
+- **Age** (`autoexpunge`): a message goes once its save date is older than the
+  rule. In a folder renamed later, the rename time counts when it is newer, so
+  mail moved into Trash by renaming its folder gets the full period.
+- **Count** (`autoexpunge_max_mails`): above the count, the oldest messages go,
+  whatever their age.
+- With both, the count rule goes first and the age rule then takes what is
+  left. Either way the oldest messages go first, in batches of
+  [`storage.autoexpunge_batch`](#storage.autoexpunge_batch).
+- **Masks.** A name with `*` or `?` applies the rule to every folder it
+  matches; it must have `auto: "no"`, since no folder can be made from a mask.
+- **Where a rule is allowed.** In the personal namespace, and in a namespace
+  with a store of its own. Startup refuses a rule in a virtual namespace and
+  in a namespace that shares the personal store.
+- Access rights do not apply: a rule removes messages that the user's own
+  rights would not let them remove.
+- What goes is expunged as a client's `EXPUNGE` would be: quota and the full
+  text index follow, and open sessions on the folder are told.
+
+**When the rules run.** For one user, after an IMAP or POP3 session ends (the
+client is disconnected first and does not wait) and after an LMTP delivery to
+the user. A run first reads only the folder's message count and its oldest
+save date, and takes the user's lock only when something is due. If another
+process holds that lock, the run skips the user; the next session or delivery
+runs the rules again. Nothing runs while the server is shutting down.
+
+Mailboxes no one logs in to and nothing is delivered to are left as they are.
+For those, run the rules from a schedule:
+[`yarctl backend autoexpunge run`](/operations/yarilo_admin#backend-autoexpunge),
+or in Kubernetes the chart's CronJob,
+[`components.backendAPI.autoexpungeJob.schedule`](#components.backendAPI.autoexpungeJob.schedule).
+On a single host, a cron line does the same:
+
+```
+17 3 * * * yarctl backend autoexpunge run --all
+```
+
+Each run that removes something logs one line per user with the count by
+folder, and the counter `yarilo_autoexpunge_messages_total` counts the
+messages by `trigger` (`imap`, `pop3`, `lmtp`, `command`) and `rule` (`age`,
+`count`).
+
+<!-- @settings storage.autoexpunge_batch storage.autoexpunge_rename_stamp_skew components.backendAPI.autoexpungeJob.schedule components.backendAPI.autoexpungeJob.timeZone components.backendAPI.autoexpungeJob.startingDeadlineSeconds components.backendAPI.autoexpungeJob.activeDeadlineSeconds components.backendAPI.autoexpungeJob.backoffLimit -->
+
 > **Behaviour change.** Earlier versions subscribed every folder a client
 > selected. They no longer do: a subscription comes only from `SUBSCRIBE`, or
 > from a `subscribe` mailbox when the server makes it. A client that relied on

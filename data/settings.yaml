@@ -3188,6 +3188,80 @@ protocol.jmap.jmap_lock_wait:
     lease: a request that does not get the lock gets a temporary error and the
     retry goes through. Load refuses `0`.
 
+storage.autoexpunge_batch:
+  type: integer
+  default: 1000
+  helm: storage.autoexpunge_batch
+  added: 2.4.10
+  advanced: true
+  description: |
+    Messages one pass of a folder's expunge rules removes at a time, oldest
+    first. A folder with more to remove takes more passes in the same run.
+    `0` stops the configuration from loading.
+
+storage.autoexpunge_rename_stamp_skew:
+  type: integer
+  unit: seconds
+  default: 60
+  helm: storage.autoexpunge_rename_stamp_skew
+  added: 2.4.10
+  advanced: true
+  description: |
+    How far ahead of the server's clock a folder's rename time may be and
+    still count for the age rule; a rename time further ahead is ignored and
+    the save date alone decides. `0` ignores any rename time in the future.
+    A negative value stops the configuration from loading.
+
+components.backendAPI.autoexpungeJob.schedule:
+  source: chart
+  type: string
+  default: ""
+  added: 2.4.10
+  see_also: [components.backendAPI.autoexpungeJob.timeZone]
+  description: |
+    Cron schedule of a CronJob that runs `yarctl backend autoexpunge run
+    --all`, for mailboxes no session or delivery touches. Empty: no CronJob,
+    no certificate and no network policy rows for it. Needs the backend API
+    and a userdb that lists its users.
+
+components.backendAPI.autoexpungeJob.timeZone:
+  source: chart
+  type: string
+  default: ""
+  added: 2.4.10
+  description: |
+    Time zone of the schedule, such as `Europe/Kyiv`. Empty: the zone of the
+    Kubernetes controller manager.
+
+components.backendAPI.autoexpungeJob.startingDeadlineSeconds:
+  source: chart
+  type: integer
+  default: 600
+  added: 2.4.10
+  advanced: true
+  description: |
+    A run that could not start within this many seconds of its time is
+    skipped until the next one.
+
+components.backendAPI.autoexpungeJob.activeDeadlineSeconds:
+  source: chart
+  type: integer
+  default: 0
+  added: 2.4.10
+  advanced: true
+  description: |
+    The longest one run may take before Kubernetes stops it. `0`: no limit.
+
+components.backendAPI.autoexpungeJob.backoffLimit:
+  source: chart
+  type: integer
+  default: 0
+  added: 2.4.10
+  advanced: true
+  description: |
+    Retries of a failed run before the next scheduled time. With `0`, a run
+    where any user failed waits for the next schedule.
+
 storage.mdbox_rotate_size:
   type: string
   default: 10M
@@ -3636,6 +3710,32 @@ quota_status.quota_status_nouser:
   description: |
     Returned when the recipient is unknown in userdb. Empty answers `DUNNO`,
     so a later Postfix restriction decides.
+
+namespaces[].mailboxes.*.autoexpunge:
+  type: string
+  default: ""
+  helm: namespaces[].mailboxes.*.autoexpunge
+  added: 2.4.10
+  see_also: ["namespaces[].mailboxes.*.autoexpunge_max_mails", storage.autoexpunge_rename_stamp_skew]
+  description: |
+    How long a message stays in this folder: a number with a unit, `s`, `m`,
+    `h`, `d` or `w` (also `secs`, `mins`, `hours`, `days`, `weeks`), as in
+    `30d`, `2w` or `90s`; a bare number is seconds. Months and years are not
+    accepted: write `30d` or `52w`. A message goes once its save date is older
+    than this; in a folder renamed later, the rename time counts if it is
+    newer. Empty: no age rule. The name can be a mask with `*` and `?`, which
+    then needs `auto: "no"`. See [Expunge rules](/storage/namespace#expunge-rules).
+
+namespaces[].mailboxes.*.autoexpunge_max_mails:
+  type: integer
+  default: 0
+  helm: namespaces[].mailboxes.*.autoexpunge_max_mails
+  added: 2.4.10
+  see_also: ["namespaces[].mailboxes.*.autoexpunge"]
+  description: |
+    The most messages this folder keeps: above it, the oldest go first,
+    whatever their age. `0`: no count rule. A negative value stops the
+    configuration from loading.
 
 namespaces[].mailboxes.*.auto:
   type: string
