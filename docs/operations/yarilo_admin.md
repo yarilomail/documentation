@@ -116,6 +116,7 @@ that skip the prefix.
 | `backend acl` | RFC 4314 access control | [below](#backend-acl) |
 | `backend quota` | RFC 9208 counters and clones | [below](#backend-quota) |
 | `backend folder` | listing, GUIDs, repair, create/rename/delete | [below](#backend-folder) |
+| `backend autoexpunge` | the folders' expunge rules, run for named users or all | [below](#backend-autoexpunge) |
 | `backend user` | userdb queries, per-folder usage, enumeration | [below](#backend-user) |
 | `backend index` | index dump, rebuild, fold, cache purge | [below](#backend-index) |
 | `backend mdbox` | map purge, alt-storage moves | [below](#backend-mdbox) |
@@ -530,6 +531,38 @@ yarctl backend folder expunge alice@example.com Trash
 
 **Effect:** `repair`, `create`, `delete`, `rename` and `expunge` write; `delete`
 also removes the folder's ACL state. The rest read.
+
+### `backend autoexpunge`
+
+Runs the folders' [expunge rules](/storage/namespace#expunge-rules) for the
+users named, every user a mask matches, or every user the userdb lists.
+
+```
+yarctl backend autoexpunge run <user|mask>...
+yarctl backend autoexpunge run --all
+```
+
+A session's end and a delivery already run the rules for their user. This
+command is for mailboxes that nobody logs in to and nothing is delivered to,
+run from cron or from the chart's CronJob. A mask and `--all` need a userdb
+that lists its users.
+
+It prints one line per user:
+
+```
+alice@example.com: 12 expunged: Trash 9 (count 0, age 9), Junk 3 (count 0, age 3)
+bob@example.com: nothing to expunge
+carol@example.com: no folder has an expunge rule
+dave@example.com: no mail home yet, nothing to expunge
+erin@example.com: another process is running the rules for this user
+```
+
+A folder outside the personal namespace is named with its namespace before
+a colon, `<namespace>:<folder>`. With `-O json`, each user's answer is printed as the API
+returns it. The exit status is `1` when any user failed, a folder's error
+included, and the last line says how many: `2 of 40 users failed`.
+
+**Effect:** removes messages, as the rules say.
 
 ### `backend user`
 
