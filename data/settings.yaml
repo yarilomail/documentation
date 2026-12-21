@@ -2906,6 +2906,34 @@ protocol.imap.compress_memory_guard:
     `auto` watches nothing and says so once at start. `disabled`: no guard.
     Any other value stops the configuration from loading.
 
+protocol.imap.imap_metadata:
+  type: boolean
+  default: true
+  helm: protocol.imap.imap_metadata
+  added: 2.4.10
+  see_also: [protocol.imap.imap_metadata_networks]
+  description: |
+    Offer METADATA (RFC 5464) to IMAP clients, with a `metadata` dict
+    configured. `false`: no client sees `METADATA` in `CAPABILITY`,
+    `GETMETADATA` and `SETMETADATA` reach only a folder's
+    `/private/specialuse`, and any other entry is answered `NO`. The store
+    stays in use for the server's own readers: the welcome message,
+    IMAPSieve scripts and folder keys of mail encryption.
+
+protocol.imap.imap_metadata_networks:
+  type: list
+  default: []
+  helm: protocol.imap.imap_metadata_networks
+  added: 2.4.10
+  see_also: [protocol.imap.imap_metadata, general.xclient.trusted_nets]
+  description: |
+    CIDRs or bare addresses of the clients METADATA is offered to, such as
+    a webmail's; empty offers it to every client. Any other client is
+    served as with `imap_metadata: false`. The address is the one a
+    trusted proxy forwards (`general.xclient.trusted_nets`), otherwise the
+    connection's own. An entry that is not a network or an address, or a
+    list with `imap_metadata: false`, stops the configuration from loading.
+
 protocol.imap.imap_special_use_defaults:
   type: map
   default:
