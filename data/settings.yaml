@@ -161,6 +161,18 @@ general.startup_dial_retries:
     Attempts to reach an external dependency, such as warden or Redis, at
     startup before the process gives up.
 
+general.shutdown_timeout:
+  type: integer
+  unit: seconds
+  default: 10
+  helm: general.shutdown_timeout
+  added: 2.4.10
+  advanced: true
+  see_also: [jmap_login_service.shutdown_poll_ms]
+  description: |
+    How long `yarilo-jmap-login` lets requests in progress finish when it
+    stops. Must be above `0`.
+
 general.repeat_error_log_every:
   type: integer
   unit: seconds
@@ -444,6 +456,58 @@ backend_register.director_addr:
   description: |
     The director Service the registration sidecar sends `BACKEND-UP` to. Any
     replica may answer: the registration is spread around the ring.
+
+backend_register.readiness_dir:
+  type: string
+  default: ""
+  helm: backend_register.readiness_dir
+  added: 2.4.6
+  advanced: true
+  see_also: [backend_register.readiness_protocols]
+  description: |
+    The directory every protocol container of a backend pod touches its
+    readiness file in, and the registration sidecar reads them from. The chart
+    sets `/run/yarilo-ready`, an `emptyDir` shared by the containers. Empty
+    turns the readiness signal off, for a single process outside a pod.
+
+backend_register.readiness_protocols:
+  type: list
+  default: []
+  helm: backend_register.readiness_protocols
+  added: 2.4.6
+  advanced: true
+  see_also: [backend_register.readiness_stale_after]
+  description: |
+    The protocols whose readiness files must be fresh before the sidecar
+    registers the pod. The chart lists every protocol container of the pod.
+    Empty registers it without looking.
+
+backend_register.readiness_stale_after:
+  type: integer
+  unit: seconds
+  default: 15
+  helm: backend_register.readiness_stale_after
+  added: 2.4.6
+  advanced: true
+  see_also: [backend_register.readiness_touch_interval]
+  description: |
+    How old a readiness file may be before the sidecar takes that protocol as
+    down and stops registering the pod. About three times
+    `readiness_touch_interval`; raise it on a slow node, where a late touch
+    would otherwise take the whole pod out. Must be above `0`.
+
+backend_register.readiness_touch_interval:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: backend_register.readiness_touch_interval
+  added: 2.4.6
+  advanced: true
+  see_also: [backend_register.readiness_stale_after, jmap_login_service.backend_retry_window, jmap_login_service.push_reconnect_window]
+  description: |
+    How often a protocol container touches its readiness file while it is
+    ready. `yarilo-jmap-login` also waits this long between two attempts to
+    reach a backend after a restart. Must be above `0`.
 
 backend_register.register_interval:
   type: integer
@@ -2612,6 +2676,140 @@ jmap_login_service.client_ip_header:
     as the client address and is logged once per connection. The address goes
     to the passdb, warden, the per-address limits and WebSocket tickets.
     Empty reads no header.
+
+jmap_login_service.http_read_header_timeout:
+  type: integer
+  unit: seconds
+  default: 10
+  helm: components.jmapLogin.http_read_header_timeout
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long a client has to send the headers of a request. Must be above `0`.
+
+jmap_login_service.http_timeout:
+  type: integer
+  unit: seconds
+  default: 60
+  helm: components.jmapLogin.http_timeout
+  added: 2.4.10
+  advanced: true
+  see_also: [jmap_login_service.backend_retry_window]
+  description: |
+    How long reading one request and writing its response may take. Push
+    streams, over EventSource and WebSocket, are not bound by it. Load refuses
+    `0`, and a value not above `backend_retry_window`.
+
+jmap_login_service.http_idle_timeout:
+  type: integer
+  unit: seconds
+  default: 120
+  helm: components.jmapLogin.http_idle_timeout
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long a client connection may wait between two requests before it is
+    closed. Must be above `0`.
+
+jmap_login_service.backend_idle_conn_timeout:
+  type: integer
+  unit: seconds
+  default: 90
+  helm: components.jmapLogin.backend_idle_conn_timeout
+  added: 2.4.10
+  advanced: true
+  see_also: [jmap_login_service.backend_idle_conns]
+  description: |
+    How long an unused connection to a backend is kept for the next request.
+    Must be above `0`.
+
+jmap_login_service.backend_response_header_timeout:
+  type: integer
+  unit: seconds
+  default: 60
+  helm: components.jmapLogin.backend_response_header_timeout
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long `yarilo-jmap-login` waits for a backend to start its response.
+    A request body is sent only after the backend asks for it with
+    `100 Continue`, and this also bounds that wait. Must be above `0`.
+
+jmap_login_service.backend_idle_conns:
+  type: integer
+  default: 32
+  helm: components.jmapLogin.backend_idle_conns
+  added: 2.4.10
+  advanced: true
+  see_also: [jmap_login_service.backend_idle_conn_timeout]
+  description: |
+    How many unused connections to each backend pod are kept for later
+    requests. Must be above `0`.
+
+jmap_login_service.backend_retry_window:
+  type: integer
+  unit: seconds
+  default: 30
+  helm: components.jmapLogin.backend_retry_window
+  added: 2.4.10
+  see_also: [backend_register.readiness_touch_interval, jmap_login_service.http_timeout]
+  description: |
+    How long a request that never reached its backend keeps being tried on
+    the backend the director names now. The second attempt follows the first
+    at once, the next ones come every `backend_register.readiness_touch_interval`,
+    and after this the client gets `502`. See
+    [requests during a backend restart](/protocols/jmap#requests-during-a-backend-restart).
+    `0` answers `502` at once. Must be below `http_timeout`.
+
+jmap_login_service.push_reconnect_window:
+  type: integer
+  unit: seconds
+  default: 120
+  helm: components.jmapLogin.push_reconnect_window
+  added: 2.4.10
+  see_also: [backend_register.readiness_touch_interval, protocol.jmap.jmap_websocket_timeout]
+  description: |
+    How long an EventSource stream or a WebSocket whose backend went away keeps
+    being reconnected, on the same pause as `backend_retry_window`, before it
+    is closed. See
+    [push streams during a backend restart](/protocols/jmap#push-streams-during-a-backend-restart).
+    Never under `storage.mail_crypt.user_key: password`: there the stream
+    closes when its backend goes. `0` closes it at once. Must not be above
+    `protocol.jmap.jmap_websocket_timeout`, unless that is `0`.
+
+jmap_login_service.shutdown_poll_ms:
+  type: integer
+  unit: milliseconds
+  default: 20
+  helm: components.jmapLogin.shutdown_poll_ms
+  added: 2.4.10
+  advanced: true
+  see_also: [general.shutdown_timeout]
+  description: |
+    While `yarilo-jmap-login` stops, how often it closes the connections that
+    have sent no request. Must be above `0`.
+
+jmap_login_service.kick_retry_ms:
+  type: integer
+  unit: milliseconds
+  default: 2000
+  helm: components.jmapLogin.kick_retry_ms
+  added: 2.4.10
+  advanced: true
+  description: |
+    The pause before `yarilo-jmap-login` connects again to warden or the
+    director after its line for kicks dropped. Must be above `0`.
+
+jmap_login_service.cors_max_age:
+  type: integer
+  unit: seconds
+  default: 86400
+  helm: components.jmapLogin.cors_max_age
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long a browser may keep the answer to a CORS preflight. Must be above
+    `0`.
 
 jmap_login_service.websocket_ticket_key:
   type: string
