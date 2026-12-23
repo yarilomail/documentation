@@ -444,10 +444,13 @@ director_service.backend_expire:
   unit: seconds
   default: 30
   helm: components.director.backend_expire
-  see_also: [backend_register.register_interval]
+  see_also: [backend_register.register_interval, jmap_login_service.backend_retry_window]
   description: |
     Missed heartbeats for this long remove a backend from the ring on every
     director, and its users are rehashed onto the other backends of its tag.
+    Until then a pod that crashed is still the answer for its users. Must be
+    below `jmap_login_service.backend_retry_window` when the director routes
+    JMAP.
 
 backend_register.director_addr:
   type: string
@@ -2749,17 +2752,35 @@ jmap_login_service.backend_idle_conns:
 jmap_login_service.backend_retry_window:
   type: integer
   unit: seconds
-  default: 30
+  default: 45
   helm: components.jmapLogin.backend_retry_window
   added: 2.4.10
-  see_also: [backend_register.readiness_touch_interval, jmap_login_service.http_timeout]
+  see_also: [backend_register.readiness_touch_interval, jmap_login_service.http_timeout, jmap_login_service.backend_dial_timeout, director_service.backend_expire]
   description: |
     How long a request that never reached its backend keeps being tried on
     the backend the director names now. The second attempt follows the first
     at once, the next ones come every `backend_register.readiness_touch_interval`,
     and after this the client gets `502`. See
     [requests during a backend restart](/protocols/jmap#requests-during-a-backend-restart).
-    `0` answers `502` at once. Must be below `http_timeout`.
+    A pod that crashed stays the director's answer for up to
+    `director_service.backend_expire`, so the window covers that. `0` answers
+    `502` at once. Load refuses a value not above `backend_dial_timeout` or,
+    when the director routes, `director_service.backend_expire`, and one not
+    below `http_timeout`.
+
+jmap_login_service.backend_dial_timeout:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: components.jmapLogin.backend_dial_timeout
+  added: 2.4.10
+  advanced: true
+  see_also: [jmap_login_service.backend_retry_window]
+  description: |
+    How long a connection to a backend, the TLS handshake included, may take.
+    A pod that crashed leaves an address nothing answers on; past this the
+    attempt fails and the request is tried again. Must be above `0` and below
+    `backend_retry_window`.
 
 jmap_login_service.push_reconnect_window:
   type: integer

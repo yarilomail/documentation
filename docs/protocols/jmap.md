@@ -872,6 +872,12 @@ The second attempt follows at once, then one every
 Then the client gets `502`. A request any part of whose body reached a backend
 is never repeated; it gets `502` at once.
 
+A pod that crashed, rather than stopped, leaves an address nothing answers on,
+and the director keeps naming it until `director_service.backend_expire`. Each
+attempt on it fails after `backend_dial_timeout`, and the retries go on until
+the director names the new pod, which is why the window is longer than
+`backend_expire`.
+
 ### Push streams during a backend restart
 
 An EventSource stream that its backend ends is opened again with the id of
