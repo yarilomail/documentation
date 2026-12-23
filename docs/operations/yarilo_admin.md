@@ -1198,7 +1198,18 @@ The connection accounting `yarilo-warden` holds: who is connected, from where,
 and how the per-user and per-IP limits stand against them. This is the state
 `backend who` is rendered from, shown raw.
 
-**Effect:** none.
+Lift a penalty or a stuck connection count:
+
+```
+yarctl backend warden unblock [--ip ADDR] [--user USER] [--output table|json]   # shorthand: yarctl warden unblock
+```
+
+- `--ip` clears the address's authentication penalty, so its next login is not delayed.
+- `--user` takes the user's connection counters down to the user's live sessions, for a user refused for too many connections that are no longer open. Live sessions stay open.
+- The answer says what was cleared; `nothing to clear` is not an error.
+
+**Effect:** `dump` reads. `unblock` removes a penalty and lowers counters
+that count connections no longer open; it ends no session.
 
 ### `config`
 
