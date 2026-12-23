@@ -4068,6 +4068,19 @@ auth.penalty.enabled:
     Opt-in. While `false`, every login skips both Lookup and Update (zero
     overhead). Turn it on once `yarilo-warden` is provisioned.
 
+auth.penalty.delays:
+  type: list
+  unit: seconds
+  default: [2, 4, 8, 15]
+  helm: components.auth.penalty.delays
+  added: 2.4.10
+  description: |
+    How long a login from an address waits at penalty count 1, 2, and so on;
+    past the end of the list the last delay holds. The number of delays is
+    the highest count, and their sum is how long `yarilo-warden` keeps an
+    address's entry after its last failure. Load refuses an empty list, a
+    delay that is not positive, and one less than the delay before it.
+
 auth.master_users.enabled:
   type: boolean
   default: false
@@ -4404,28 +4417,6 @@ warden_service.socket_group:
   description: |
     Group name of a `unix:/path` warden listener; empty keeps the process's
     group.
-
-warden_service.penalty_decay:
-  type: integer
-  unit: seconds
-  default: 29
-  helm: components.warden.service.penalty_decay
-  added: 2.4.10
-  advanced: true
-  description: |
-    How long a per-IP auth-failure penalty lives after its last update. The
-    default, 29, is the sum of the four delays: once the longest chain has
-    played out, the entry is dropped. Load refuses `0`.
-
-warden_service.max_penalty:
-  type: integer
-  default: 4
-  helm: components.warden.service.max_penalty
-  added: 2.4.10
-  advanced: true
-  description: |
-    Highest value the per-IP auth-failure counter reaches; past it every
-    failure waits the longest delay. Load refuses `0`.
 
 warden_service.session_ttl:
   type: integer

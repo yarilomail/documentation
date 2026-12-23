@@ -59,6 +59,8 @@ address; no separate connection knob.
 
 ## Backoff curve
 
+The sleeps are `auth.penalty.delays`; with the default list:
+
 | Counter | Sleep before next attempt |
 |---:|---:|
 | 0 | 0s |
@@ -73,14 +75,12 @@ sixth, seventh, … each also wait the cap.
 
 ## Decay
 
-After `warden_service.penalty_decay` seconds with no update (29 by
-default), the entry is dropped: once the longest chain of delays has
-played out, the entry no longer carries useful signal.
+An entry with no update for the sum of `auth.penalty.delays` (29 seconds
+by default) is dropped: once the longest chain of delays has played out,
+the entry no longer carries useful signal.
 
 A decayed entry returns 0 on the next Lookup, so a long-quiet IP
 starts fresh on its next attempt.
-
-<!-- @settings warden_service.penalty_decay warden_service.max_penalty -->
 
 ## Wire protocol
 
