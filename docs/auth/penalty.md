@@ -73,14 +73,14 @@ sixth, seventh, … each also wait the cap.
 
 ## Decay
 
-After 29 seconds with no Update, the entry is swept (matches the
-cumulative budget plus one cap window - once the worst-case backoff
-chain has fully played out, the entry no longer carries useful
-signal). Configurable via `warden.WithPenaltyDecay` for testing,
-not exposed in the YAML - the default is well-calibrated.
+After `warden_service.penalty_decay` seconds with no update (29 by
+default), the entry is dropped: once the longest chain of delays has
+played out, the entry no longer carries useful signal.
 
 A decayed entry returns 0 on the next Lookup, so a long-quiet IP
 starts fresh on its next attempt.
+
+<!-- @settings warden_service.penalty_decay warden_service.max_penalty -->
 
 ## Wire protocol
 

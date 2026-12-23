@@ -4405,6 +4405,116 @@ warden_service.socket_group:
     Group name of a `unix:/path` warden listener; empty keeps the process's
     group.
 
+warden_service.penalty_decay:
+  type: integer
+  unit: seconds
+  default: 29
+  helm: components.warden.service.penalty_decay
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long a per-IP auth-failure penalty lives after its last update. The
+    default, 29, is the sum of the four delays: once the longest chain has
+    played out, the entry is dropped. Load refuses `0`.
+
+warden_service.max_penalty:
+  type: integer
+  default: 4
+  helm: components.warden.service.max_penalty
+  added: 2.4.10
+  advanced: true
+  description: |
+    Highest value the per-IP auth-failure counter reaches; past it every
+    failure waits the longest delay. Load refuses `0`.
+
+warden_service.session_ttl:
+  type: integer
+  unit: seconds
+  default: 90
+  helm: components.warden.service.session_ttl
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long warden keeps a session it hears nothing from. Login proxies renew
+    each session at a third of the TTL warden names, and at a third of this
+    value until warden first answers. A proxy that is gone frees its slots
+    after this time. Load refuses `0`.
+
+warden_service.sweep_interval:
+  type: integer
+  unit: seconds
+  default: 15
+  helm: components.warden.service.sweep_interval
+  added: 2.4.10
+  advanced: true
+  description: |
+    How often the `memory` backend drops sessions and penalties that have
+    outlived their time. Load refuses `0`.
+
+warden_service.redis_op_timeout:
+  type: integer
+  unit: seconds
+  default: 3
+  helm: components.warden.service.redis_op_timeout
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long one call to warden's Redis may take, each step of a key scan
+    included; past it the call fails. Load refuses `0`.
+
+warden_service.redis_probe_timeout:
+  type: integer
+  unit: seconds
+  default: 2
+  helm: components.warden.service.redis_probe_timeout
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long the readiness check's ping to warden's Redis may take. Load
+    refuses `0`.
+
+warden_service.redis_scan_count:
+  type: integer
+  default: 256
+  helm: components.warden.service.redis_scan_count
+  added: 2.4.10
+  advanced: true
+  description: |
+    Keys one Redis `SCAN` step asks for when warden lists sessions or counters.
+    It changes the round trips, not what is found. Load refuses `0`.
+
+warden_service.subscriber_outbox:
+  type: integer
+  default: 64
+  helm: components.warden.service.subscriber_outbox
+  added: 2.4.10
+  advanced: true
+  description: |
+    Events, such as kicks, held for a subscriber that reads slower than they
+    arrive; past it new events to that subscriber are dropped. Load refuses
+    `0`.
+
+warden_service.client_dial_timeout:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: components.warden.service.client_dial_timeout
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long a client of `yarilo-warden` (a login proxy, `yarilo-auth`, the
+    backend API) waits for the connection and its greeting. Load refuses `0`.
+
+warden_service.client_attempts:
+  type: integer
+  default: 2
+  helm: components.warden.service.client_attempts
+  added: 2.4.10
+  advanced: true
+  description: |
+    How many times a login proxy or `yarilo-auth` tries one warden call; each
+    try after the first is on a new connection. Load refuses `0`.
+
 storage.mail_crypt.write:
   type: string
   default: "off"
