@@ -4423,24 +4423,29 @@ warden_service.session_ttl:
   unit: seconds
   default: 90
   helm: components.warden.service.session_ttl
+  see_also: [warden_service.sweep_interval, warden_service.client_dial_timeout]
   added: 2.4.10
   advanced: true
   description: |
     How long warden keeps a session it hears nothing from. Login proxies renew
     each session at a third of the TTL warden names, and at a third of this
     value until warden first answers. A proxy that is gone frees its slots
-    after this time. Load refuses `0`.
+    after this time. Load refuses `0`, and a value not above
+    `warden_service.sweep_interval` or `warden_service.client_dial_timeout`.
 
 warden_service.sweep_interval:
   type: integer
   unit: seconds
   default: 15
   helm: components.warden.service.sweep_interval
+  see_also: [warden_service.session_ttl]
   added: 2.4.10
   advanced: true
   description: |
     How often the `memory` backend drops sessions and penalties that have
-    outlived their time. Load refuses `0`.
+    outlived their time. It must stay below `warden_service.session_ttl`, or a
+    stale session holds its slot for up to two TTLs; load refuses `0` and a
+    value not below the TTL.
 
 warden_service.redis_op_timeout:
   type: integer
@@ -4490,11 +4495,14 @@ warden_service.client_dial_timeout:
   unit: seconds
   default: 5
   helm: components.warden.service.client_dial_timeout
+  see_also: [warden_service.session_ttl]
   added: 2.4.10
   advanced: true
   description: |
     How long a client of `yarilo-warden` (a login proxy, `yarilo-auth`, the
-    backend API) waits for the connection and its greeting. Load refuses `0`.
+    backend API) waits for the connection and its greeting. It must stay below
+    `warden_service.session_ttl`, or a session expires while its renewal is
+    still connecting; load refuses `0` and a value not below the TTL.
 
 warden_service.client_attempts:
   type: integer
