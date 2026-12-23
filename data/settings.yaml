@@ -4068,6 +4068,19 @@ auth.penalty.enabled:
     Opt-in. While `false`, every login skips both Lookup and Update (zero
     overhead). Turn it on once `yarilo-warden` is provisioned.
 
+auth.penalty.delays:
+  type: list
+  unit: seconds
+  default: [2, 4, 8, 15]
+  helm: components.auth.penalty.delays
+  added: 2.4.10
+  description: |
+    How long a login from an address waits at penalty count 1, 2, and so on;
+    past the end of the list the last delay holds. The number of delays is
+    the highest count, and their sum is how long `yarilo-warden` keeps an
+    address's entry after its last failure. Load refuses an empty list, a
+    delay that is not positive, and one less than the delay before it.
+
 auth.master_users.enabled:
   type: boolean
   default: false
@@ -4404,6 +4417,102 @@ warden_service.socket_group:
   description: |
     Group name of a `unix:/path` warden listener; empty keeps the process's
     group.
+
+warden_service.session_ttl:
+  type: integer
+  unit: seconds
+  default: 90
+  helm: components.warden.service.session_ttl
+  see_also: [warden_service.sweep_interval, warden_service.client_dial_timeout]
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long warden keeps a session it hears nothing from. Login proxies renew
+    each session at a third of the TTL warden names, and at a third of this
+    value until warden first answers. A proxy that is gone frees its slots
+    after this time. Load refuses `0`, and a value not above
+    `warden_service.sweep_interval` or `warden_service.client_dial_timeout`.
+
+warden_service.sweep_interval:
+  type: integer
+  unit: seconds
+  default: 15
+  helm: components.warden.service.sweep_interval
+  see_also: [warden_service.session_ttl]
+  added: 2.4.10
+  advanced: true
+  description: |
+    How often the `memory` backend drops sessions and penalties that have
+    outlived their time. It must stay below `warden_service.session_ttl`, or a
+    stale session holds its slot for up to two TTLs; load refuses `0` and a
+    value not below the TTL.
+
+warden_service.redis_op_timeout:
+  type: integer
+  unit: seconds
+  default: 3
+  helm: components.warden.service.redis_op_timeout
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long one call to warden's Redis may take, each step of a key scan
+    included; past it the call fails. Load refuses `0`.
+
+warden_service.redis_probe_timeout:
+  type: integer
+  unit: seconds
+  default: 2
+  helm: components.warden.service.redis_probe_timeout
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long the readiness check's ping to warden's Redis may take. Load
+    refuses `0`.
+
+warden_service.redis_scan_count:
+  type: integer
+  default: 256
+  helm: components.warden.service.redis_scan_count
+  added: 2.4.10
+  advanced: true
+  description: |
+    Keys one Redis `SCAN` step asks for when warden lists sessions or counters.
+    It changes the round trips, not what is found. Load refuses `0`.
+
+warden_service.subscriber_outbox:
+  type: integer
+  default: 64
+  helm: components.warden.service.subscriber_outbox
+  added: 2.4.10
+  advanced: true
+  description: |
+    Events, such as kicks, held for a subscriber that reads slower than they
+    arrive; past it new events to that subscriber are dropped. Load refuses
+    `0`.
+
+warden_service.client_dial_timeout:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: components.warden.service.client_dial_timeout
+  see_also: [warden_service.session_ttl]
+  added: 2.4.10
+  advanced: true
+  description: |
+    How long a client of `yarilo-warden` (a login proxy, `yarilo-auth`, the
+    backend API) waits for the connection and its greeting. It must stay below
+    `warden_service.session_ttl`, or a session expires while its renewal is
+    still connecting; load refuses `0` and a value not below the TTL.
+
+warden_service.client_attempts:
+  type: integer
+  default: 2
+  helm: components.warden.service.client_attempts
+  added: 2.4.10
+  advanced: true
+  description: |
+    How many times a login proxy or `yarilo-auth` tries one warden call; each
+    try after the first is on a new connection. Load refuses `0`.
 
 storage.mail_crypt.write:
   type: string

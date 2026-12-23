@@ -585,7 +585,7 @@ cross-replica delivery under a scrape), `yarilo_warden_redis_errors_total{op}` (
 `yarilo_warden_session_renewals_total{result}`. Structured logs carry `pod=` so a kick can be traced across
 replicas directly.
 
-A session lives for the warden's session TTL (90 s) unless it is renewed. Every login proxy, whether
+A session lives for the warden's session TTL (`warden_service.session_ttl`, 90 s) unless it is renewed. Every login proxy, whether
 IMAP, POP3, JMAP or LMTP, renews each of its sessions a third of that TTL after it starts, and every
 third after that, for as long as the connection or the LMTP transaction lasts. The TTL comes from the
 warden's reply to the registration, so the proxies always renew on the warden's own clock. A connection
@@ -598,6 +598,11 @@ is back. `yarilo_warden_session_renewals_total{result}` counts the renewals the 
 | `reregistered` | The warden no longer knew the session (an outage longer than the TTL, or a connection let in fail-open), and it was registered again. |
 | `reregister_failed` | The registration again was refused, usually because the user's limit is full; the connection stays open and is tried again at the next renewal. |
 | `error` | The warden could not be reached; the next renewal tries again. |
+| `no_ttl` | The warden named no session TTL in its reply, so the session is not renewed. |
+
+The times and sizes of warden and its clients:
+
+<!-- @settings warden_service.session_ttl warden_service.sweep_interval warden_service.redis_op_timeout warden_service.redis_probe_timeout warden_service.redis_scan_count warden_service.subscriber_outbox warden_service.client_dial_timeout warden_service.client_attempts -->
 
 ---
 

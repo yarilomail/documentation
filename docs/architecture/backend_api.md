@@ -1316,6 +1316,24 @@ The connection accounting `yarilo-warden` holds: who is connected, from where, a
 
 CLI: `yarctl backend warden dump [--output table|json]`
 
+### `POST /api/backend/warden/unblock`
+
+Lifts what `yarilo-warden` holds against a login. Body: `{ "ip", "user" }`, either or both.
+
+- `ip` clears that address's authentication penalty, as a successful login from it does. The address is read in any spelling and cleared in the one the penalty is kept under.
+- `user` takes that user's connection counters, per address and from every address, down to the user's live sessions. It ends no session; `sessions/kick` does that.
+
+One request reaches all of it: with `state_backend: redis` the state is shared by every warden replica, and without Redis warden runs one replica. The request may go to any backend-api; it is not routed to a user's backend.
+
+| Status | Meaning |
+|:---|:---|
+| 200 | `{ "ip", "user", "penalty": N, "counters": N }`: the count the penalty held and the connections taken off the counters; zeros when there was nothing to clear |
+| 400 | neither `ip` nor `user`, an `ip` that is not an address, or a `user` with a control character |
+| 502 | warden cannot be reached, or its state store failed; nothing is reported as cleared |
+| 503 | `warden_addr` is not configured |
+
+CLI: `yarctl backend warden unblock [--ip ADDR] [--user USER] [--output table|json]`
+
 ## Auth cache
 
 ### `POST /api/backend/auth/cache/flush`
