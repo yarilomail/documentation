@@ -137,7 +137,7 @@ Served by `yarilo-jmap`, through `yarilo-jmap-login`.
 | [8621 §7](https://www.rfc-editor.org/rfc/rfc8621#section-7) | Submission | yes | when a relay is configured |
 | [8621 §8](https://www.rfc-editor.org/rfc/rfc8621#section-8) | Vacation response | yes | with Sieve vacation on |
 | [9425](https://www.rfc-editor.org/rfc/rfc9425) | JMAP for Quotas | yes | read-only |
-| [9661](https://www.rfc-editor.org/rfc/rfc9661) | JMAP for Sieve scripts | yes | `maxNumberRedirects` is `sieve_max_redirects` as is, `0` included. `SieveScript/set` checks a script in the order of ManageSieve `PUTSCRIPT`; `SieveScript/validate` does not apply the size limit (§2.2, §2.5) |
+| [9661](https://www.rfc-editor.org/rfc/rfc9661) | JMAP for Sieve scripts | yes | `maxNumberRedirects` is `sieve_max_redirects` as is, `0` included. `SieveScript/set` checks a script in the order of ManageSieve `PUTSCRIPT`; `SieveScript/validate` does not apply the size limit |
 | [8620 §7.2](https://www.rfc-editor.org/rfc/rfc8620#section-7.2) | PushSubscription | no | not built until a client needs push while it is offline; an open EventSource or WebSocket gets every change |
 | [8887](https://www.rfc-editor.org/rfc/rfc8887) | JMAP over WebSocket | yes | with push; `pushState` resumes on any backend; a browser client may open it with a ticket. See [WebSocket](/protocols/jmap#websocket) |
 | [6585 §4](https://www.rfc-editor.org/rfc/rfc6585#section-4) | 429 Too Many Requests | yes | a connection over `mail_max_userip_connections` is answered `429` with `Retry-After` (`jmap_limit_retry_after`). See [Limits](/protocols/jmap#connection-limit). An API request or an upload past `jmap_max_concurrent_requests` is answered `429` with a `limit` problem, see [Request limits](/protocols/jmap#request-limits) |
