@@ -62,7 +62,7 @@ describes where it differs.
 
 Every component whose client Service type is a value (`imapLogin`,
 `pop3Login`, `submissionLogin`, `jmapLogin`, `lmtpLogin`, `manageSieveLogin`,
-`saslLogin`, `quotaStatus`, `submission`) takes three more keys in its
+`saslLogin`, `quotaStatus`, `submission`) takes five more keys in its
 `service` block:
 
 | Key | Default | What it does |
@@ -70,6 +70,8 @@ Every component whose client Service type is a value (`imapLogin`,
 | `ipFamilyPolicy` | `PreferDualStack` | IPv4 and IPv6 on a dual-stack cluster, IPv4 only on a single-stack one |
 | `ipFamilies` | `[]` | family order; empty leaves it to the cluster and is not rendered |
 | `externalTrafficPolicy` | `Local` | rendered only when `type` is not `ClusterIP` |
+| `externalIPs` | `[]` | addresses kube-proxy accepts for the Service on every node, without a load balancer; empty is not rendered |
+| `loadBalancerClass` | `""` | rendered only for `type: LoadBalancer`; a class no controller serves keeps the load balancer off the Service |
 
 `Local` keeps the client address. With `Cluster`, kube-proxy replaces it with
 the node's address, and the chart does not turn on PROXY protocol, so on a
@@ -86,6 +88,40 @@ login components run in different pods; under `Local` the first Service keeps
 the address and the others stay `<pending>`. Either give each client Service
 its own address and keep `Local`, or share one address and set `Cluster` on
 every Service that shares it.
+
+To share one address and keep the client address, let one client Service hold
+the address in the load balancer and give it to the others through
+`externalIPs`:
+
+- The holder is a plain `LoadBalancer` Service with the address and `Local`.
+- Every other client Service sets `loadBalancerClass` to a class no controller
+  serves, the shared address in `externalIPs`, and `Local`. The load balancer
+  leaves it alone; kube-proxy takes its traffic on the address.
+- Under `Local`, a node accepts the traffic of a Service only if it runs a pod
+  of that component. The node the load balancer sends the address to must run
+  a pod of every client component.
+
+Hold the address on IMAP and give it to POP3 with MetalLB:
+
+```yaml
+components:
+  imapLogin:
+    service:
+      type: LoadBalancer
+      annotations:
+        metallb.universe.tf/loadBalancerIPs: "192.0.2.10"
+      externalTrafficPolicy: Local
+  pop3Login:
+    service:
+      type: LoadBalancer
+      loadBalancerClass: example.org/none
+      externalIPs: ["192.0.2.10"]
+      externalTrafficPolicy: Local
+```
+
+`loadBalancerClass` cannot be changed on an existing Service. To move a running
+Service to the shared address, delete it and let the next `helm upgrade` create
+it again; its port is closed in between.
 
 ```yaml
 components:
