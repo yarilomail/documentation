@@ -913,7 +913,9 @@ To store a script, upload its text as a blob, then create it from that blob:
 }, "0"]
 ```
 
-- The script is checked with the parser and the `sieve_extensions` list that `PUTSCRIPT` uses. A script that does not parse, uses an extension not allowed, or is not UTF-8 gets `invalidSieve`.
+- The script is checked as `PUTSCRIPT` checks it, with the parser and the `sieve_extensions` list it uses. A script that does not parse, uses an extension not allowed, or is not UTF-8 gets `invalidSieve`.
+- The checks run in one order, and a script that fails several gets the error of the first: the name (`invalidProperties`, or `alreadyExists`), UTF-8, the [script size, count and storage limits](#limits) (`tooLarge`, `overQuota`), the compile, the extension check, the redirect count. From the limits on, this is the order of `PUTSCRIPT`.
+- `SieveScript/validate` runs the UTF-8 check and the checks from the compile on, as `CHECKSCRIPT` does. The limits are not checked: a script over `sieve_max_script_size` that parses validates with `error: null`.
 - The created script's `blobId` names its stored text. Download it from `downloadUrl`, as `GETSCRIPT` would.
 - A create without a name gets one from the server, returned in `created`.
 - A create or rename onto a name the account already has gets `alreadyExists` with `existingId`, decided under the store's lock, so a concurrent ManageSieve session cannot be overwritten. An update that renames and replaces the content renames first: a refused name changes nothing.
