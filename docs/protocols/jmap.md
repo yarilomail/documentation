@@ -893,6 +893,12 @@ On a WebSocket:
 - a request sent meanwhile waits for the new backend;
 - the client is still pinged.
 
+A pod that crashed may leave its connections open and silent. To see that,
+`yarilo-jmap-login` asks the backend for a sign of life every
+`push_backend_ping`, a `ping` on an EventSource and a ping frame on a
+WebSocket, and takes the backend as lost after `push_backend_silence` without
+one. A client gets only the pings it asked for, at its own interval.
+
 Without a backend within `push_reconnect_window` the stream ends and a
 WebSocket closes with `1012`. With `storage.mail_crypt.user_key: password`
 neither is reconnected, and a lost backend ends the stream at once.
