@@ -344,7 +344,7 @@ Safety + migration:
 One `backend_register` block per pod drives the single `yarilo-backend-reg`
 sidecar; there is **no** per-protocol registration path.
 
-<!-- @settings director_service.backend_expire backend_register.director_addr backend_register.register_interval backend_register.tag backend_register.vhosts -->
+<!-- @settings director_service.backend_expire backend_register.director_addr backend_register.register_interval backend_register.tag backend_register.vhosts backend_register.readiness_dir backend_register.readiness_protocols backend_register.readiness_stale_after backend_register.readiness_touch_interval -->
 
 ### Backend watchdog probe
 

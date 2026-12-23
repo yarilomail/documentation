@@ -131,7 +131,7 @@ Served by `yarilo-jmap`, through `yarilo-jmap-login`.
 | RFC | Title | State | Notes |
 |:---|:---|:---|:---|
 | [8620](https://www.rfc-editor.org/rfc/rfc8620) | JMAP core | yes | session, request envelope, back-references, blob upload and download |
-| [8620 §7.3](https://www.rfc-editor.org/rfc/rfc8620#section-7.3) | Push over EventSource | yes | a write on any pod reaches the stream as a `yarilo-locks` event; off with `jmap_push_poll: 0`, see [Push](/protocols/jmap#push) |
+| [8620 §7.3](https://www.rfc-editor.org/rfc/rfc8620#section-7.3) | Push over EventSource | yes | a write on any pod reaches the stream as a `yarilo-locks` event; off with `jmap_push_poll: 0`, see [Push](/protocols/jmap#push); a backend restart does not end the stream |
 | [8621](https://www.rfc-editor.org/rfc/rfc8621) | JMAP for Mail | yes | `Mailbox/queryChanges` and `Email/queryChanges` answer `cannotCalculateChanges`, which the RFC allows. `Email/changes` answers a state from before the folder's last log fold, and `cannotCalculateChanges` for one from before two. `header:*` properties are set on `Email/set` create as §4.6 describes. `Email/get` answers a `header:*` property in whatever form the client asks for any field; the §4.1.2 refusal is not applied, by decision, because a current web client asks for `asText` on `List-*` fields and would show no messages |
 | [8621 §6](https://www.rfc-editor.org/rfc/rfc8621#section-6) | Identities | yes | when a relay is configured; the login's and the userdb aliases' identities can be changed, not destroyed |
 | [8621 §7](https://www.rfc-editor.org/rfc/rfc8621#section-7) | Submission | yes | when a relay is configured |
@@ -139,7 +139,7 @@ Served by `yarilo-jmap`, through `yarilo-jmap-login`.
 | [9425](https://www.rfc-editor.org/rfc/rfc9425) | JMAP for Quotas | yes | read-only |
 | [9661](https://www.rfc-editor.org/rfc/rfc9661) | JMAP for Sieve scripts | yes | `maxNumberRedirects` is `sieve_max_redirects` as is, `0` included. `SieveScript/set` checks a script in the order of ManageSieve `PUTSCRIPT`; `SieveScript/validate` does not apply the size limit |
 | [8620 §7.2](https://www.rfc-editor.org/rfc/rfc8620#section-7.2) | PushSubscription | no | not built until a client needs push while it is offline; an open EventSource or WebSocket gets every change |
-| [8887](https://www.rfc-editor.org/rfc/rfc8887) | JMAP over WebSocket | yes | with push; `pushState` resumes on any backend; a browser client may open it with a ticket. See [WebSocket](/protocols/jmap#websocket) |
+| [8887](https://www.rfc-editor.org/rfc/rfc8887) | JMAP over WebSocket | yes | with push; `pushState` resumes on any backend; a browser client may open it with a ticket; a backend restart does not close it. See [WebSocket](/protocols/jmap#websocket) |
 | [6585 §4](https://www.rfc-editor.org/rfc/rfc6585#section-4) | 429 Too Many Requests | yes | a connection over `mail_max_userip_connections` is answered `429` with `Retry-After` (`jmap_limit_retry_after`). See [Limits](/protocols/jmap#connection-limit). An API request or an upload past `jmap_max_concurrent_requests` is answered `429` with a `limit` problem, see [Request limits](/protocols/jmap#request-limits) |
 | | WebSocket ticket (`com:linagora:params:jmap:ws:ticket`) | yes | one web client's own extension: a short-lived ticket instead of credentials on the WebSocket; off with `jmap_websocket_ticket_ttl: 0`. See [Tickets for browser clients](/protocols/jmap#tickets-for-browser-clients) |
 

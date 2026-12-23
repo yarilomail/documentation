@@ -95,7 +95,7 @@ invalidates a client's cached session and nothing else does.
 
 Configuration for `yarilo-jmap-login` beyond its routing.
 
-<!-- @settings jmap_login_service -->
+<!-- @settings jmap_login_service general.shutdown_timeout -->
 
 ### Behind a proxy
 
@@ -853,6 +853,43 @@ its connection, even when it only listens; a browser answers pings on its own.
 A kick ends the connection as it ends an EventSource stream, and so does the
 server shutting down, with code `1001`. The client reconnects and resumes with
 its last `pushState`.
+
+## Backend restarts
+
+When the backend pod serving a user restarts, `yarilo-jmap-login` asks the
+director again and goes on with the pod it names. The client keeps its
+connection.
+
+### Requests during a backend restart
+
+A request that never reached its backend is tried again: a `GET` or `HEAD` that got no
+answer, or a request none of whose body was sent. `yarilo-jmap-login` sends a
+body only after the backend asks for it with `100 Continue`, so a backend that
+went away before that has seen nothing of the request.
+
+The second attempt follows at once, then one every
+`backend_register.readiness_touch_interval`, for up to `backend_retry_window`.
+Then the client gets `502`. A request any part of whose body reached a backend
+is never repeated; it gets `502` at once.
+
+### Push streams during a backend restart
+
+An EventSource stream that its backend ends is opened again with the id of
+the last event the client got. The client sees one stream: the next event is
+the `state` of every requested type, as after a reconnect of its own.
+
+On a WebSocket:
+
+- a request the lost backend had taken gets a `Response` with
+  `serverUnavailable` for each method call, and is not sent again;
+- push is enabled on the new backend from the last `pushState`, so what moved
+  meanwhile arrives as one `StateChange`;
+- a request sent meanwhile waits for the new backend;
+- the client is still pinged.
+
+Without a backend within `push_reconnect_window` the stream ends and a
+WebSocket closes with `1012`. With `storage.mail_crypt.user_key: password`
+neither is reconnected, and a lost backend ends the stream at once.
 
 ## Quota
 
