@@ -1184,6 +1184,37 @@ Only the personal namespace carries special-use - RFC 6154
 
 CLI: `yarctl backend specialuse {list|get|set|delete} <user> [<folder>] [<attr>]`
 
+## Sieve script endpoints
+
+A user's Sieve scripts, in the store ManageSieve sessions use and under the userdb home a session opens. A script written here is one ManageSieve lists, and the next delivery runs it.
+
+| Endpoint | Request | Response |
+|:---|:---|:---|
+| `POST /api/backend/sieve/list` | `{user}` | `{"user", "active", "scripts": [{"name", "active"}]}` |
+| `POST /api/backend/sieve/get` | `{user, name}` | `{"user", "name", "active", "script"}` |
+| `POST /api/backend/sieve/put` | `{user, name, script}` | `{"user", "name", "active", "bytes"}` |
+| `POST /api/backend/sieve/delete` | `{user, name, ignore_active}` | `{"user", "name", "deleted": true, "was_active"}` |
+| `POST /api/backend/sieve/activate` | `{user, name}` | `{"user", "active"}` |
+
+`put` runs the checks ManageSieve `PUTSCRIPT` runs, in the same order: a valid name that is not the reserved default name, the Sieve quota for the new size, a compile with the extensions the user may use, the extension check, and the redirect count against `sieve_max_redirects`. A script that fails one is not written.
+
+Replacing the active script keeps it active. The new text replaces the old in one step, under the user's Sieve lock, so a delivery runs the old script or the new one, never part of one.
+
+`activate` with an empty `name` leaves the user without an active script, as `SETACTIVE ""` does.
+
+`delete` refuses the active script, as `DELETESCRIPT` does. With `ignore_active` it deactivates the script first, then deletes it.
+
+| Status | Meaning |
+|:---|:---|
+| 200 | done; the body says what |
+| 400 | no `user`, or a script name that is not valid |
+| 404 | the user, or the script, does not exist; the reserved default name counts as not existing |
+| 409 | `delete` of the active script without `ignore_active` |
+| 422 | `put` of a script a check refuses: `{"error", "step"}`, `step` one of `name`, `reserved`, `quota`, `compile`, `forbidden`, `redirect`, and `error` the check's text, the compiler's for `compile` |
+| 503 | the userdb cannot be reached, or the backend-api has no Sieve store |
+
+CLI: `yarctl backend sieve {list|get|put|delete|activate|deactivate}`
+
 ## Metadata endpoints
 
 RFC 5464 METADATA admin surface backed by the configured `metadata`

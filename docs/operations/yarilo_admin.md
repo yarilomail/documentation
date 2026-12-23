@@ -10,7 +10,7 @@ Unified operator CLI for yarilo. Three top-level planes:
 | Plane | Talks to | What |
 |:---|:---|:---|
 | `director` | `yarilo-director` `:9103` | ring, backends, per-user routing |
-| `backend` | `yarilo-backend-api` `:9105` | per-account storage state: dict, acl, quota, folder, user, index, mdbox, subscriptions, specialuse, metadata, mailbox, who, sessions, fts, warden |
+| `backend` | `yarilo-backend-api` `:9105` | per-account storage state: dict, acl, quota, folder, user, index, mdbox, subscriptions, specialuse, sieve, metadata, mailbox, who, sessions, fts, warden |
 | `auth` | `yarilo-backend-api` `:9105`, which passes the request to `yarilo-auth` | password tests, passdb lookup, auth cache status and flush; SCRAM verifiers are derived locally |
 
 The `director` and `backend` planes speak JSON over HTTP with Bearer-token auth; an IP allow-list can be added on top. The director API is always plain HTTP. The backend API serves HTTPS when internal TLS is on; the chart then sets `YARILO_ADMIN_TLS_*` for `yarctl`, and the `--tls-*` flags do the same by hand. See [Director API](/architecture/director_api) and [Backend API](/architecture/backend_api) for the wire references.
@@ -122,6 +122,7 @@ that skip the prefix.
 | `backend mdbox` | map purge, alt-storage moves | [below](#backend-mdbox) |
 | `backend subscriptions` | IMAP SUBSCRIBE state | [below](#backend-subscriptions) |
 | `backend specialuse` | RFC 6154 special-use attributes | [below](#backend-specialuse) |
+| `backend sieve` | a user's Sieve scripts: list, read, write, delete, activate | [below](#backend-sieve) |
 | `backend metadata` | RFC 5464 annotations | [below](#backend-metadata) |
 | `backend mailbox` | message retrieval - the content of a stored message | [below](#backend-mailbox) |
 | `backend who` | active sessions | [below](#backend-who) |
@@ -758,6 +759,32 @@ yarctl backend specialuse set alice@example.com Sent '\Sent'
 
 **Effect:** `set` and `delete` write.
 
+
+### `backend sieve`
+
+A user's Sieve scripts, in the store ManageSieve uses. A script written here is checked as ManageSieve `PUTSCRIPT` checks it.
+
+```
+yarctl backend sieve list       <user>
+yarctl backend sieve get        <user> <name>
+yarctl backend sieve put        <user> <name> <file|->
+yarctl backend sieve delete     <user> <name> [--ignore-active]   # alias: del
+yarctl backend sieve activate   <user> <name>
+yarctl backend sieve deactivate <user>
+```
+
+`put` reads the script from a file, or from standard input for `-`. A script that does not compile, uses an extension the user may not use, redirects past `sieve_max_redirects` or breaks the Sieve quota is not written, and the command prints the check's text.
+
+Replacing the active script keeps it active; a delivery runs the old text or the new one whole. `delete` refuses the active script unless `--ignore-active`, which deactivates it first.
+
+Store a vacation script and make it the active one:
+
+```sh
+yarctl backend sieve put alice@example.com vacation ./vacation.sieve
+yarctl backend sieve activate alice@example.com vacation
+```
+
+**Effect:** `put`, `delete`, `activate` and `deactivate` write.
 
 ### `backend metadata`
 
