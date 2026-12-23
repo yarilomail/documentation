@@ -217,6 +217,12 @@ folder, and the counter `yarilo_autoexpunge_messages_total` counts the
 messages by `trigger` (`imap`, `pop3`, `lmtp`, `command`) and `rule` (`age`,
 `count`).
 
+A folder deleted while a rule works on it is not a warning: there is nothing
+left to expunge. The run logs it at Debug, and the counter
+`yarilo_mailbox_folder_gone_total` counts it by `site`: `autoexpunge` and
+`autoexpunge-check` for the rule, `expunge-hold` and `expunge-read` for the
+expunge, `align-uid-space` and `reconcile` for the open of the folder.
+
 <!-- @settings storage.autoexpunge_batch storage.autoexpunge_rename_stamp_skew components.backendAPI.autoexpungeJob.schedule components.backendAPI.autoexpungeJob.timeZone components.backendAPI.autoexpungeJob.startingDeadlineSeconds components.backendAPI.autoexpungeJob.activeDeadlineSeconds components.backendAPI.autoexpungeJob.backoffLimit components.backendAPI.autoexpungeJob.successfulJobsHistoryLimit components.backendAPI.autoexpungeJob.failedJobsHistoryLimit -->
 
 > **Behaviour change.** Earlier versions subscribed every folder a client
