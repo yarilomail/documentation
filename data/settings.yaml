@@ -2826,8 +2826,9 @@ jmap_login_service.push_backend_silence:
     How long the backend side of a push stream may stay silent before it is
     taken as lost and reconnected, as after a pod that crashed without
     closing its connections. The time runs from the last sign of life: any
-    data on an EventSource, a message or a pong on a WebSocket. Under `storage.mail_crypt.user_key: password` the
-    client's stream is closed instead. Must be above `push_backend_ping`.
+    data on an EventSource, a message or a pong on a WebSocket. Under
+    `storage.mail_crypt.user_key: password` the client's stream is closed
+    instead. Must be above `push_backend_ping`.
 
 jmap_login_service.shutdown_poll_ms:
   type: integer
