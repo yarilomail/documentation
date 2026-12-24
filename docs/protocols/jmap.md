@@ -1079,14 +1079,16 @@ The draft can be created in the same request, by an `Email/set` call before this
 
 If the relay does not accept a message, the response shows one of these errors. The messages that the relay accepted before that message are in `created`.
 
-| Relay result | No message of the call is sent | One or more messages of the call are sent |
+| Result | No message of the call is sent | One or more messages of the call are sent |
 |---|---|---|
 | Permanent refusal (5xx) | `notCreated` with `forbiddenToSend` | `notCreated` with `forbiddenToSend` for that message |
 | Temporary refusal (4xx) | method error `serverUnavailable` | `notCreated` with `rateLimit` for that message and for all messages after it |
 | Connection failure before the end of the message | method error `serverUnavailable` | `notCreated` with `rateLimit` for that message and for all messages after it |
 | Connection failure after the end of the message, before the reply | `notCreated` with `forbiddenToSend` | `notCreated` with `forbiddenToSend` for that message; the messages after it are sent |
+| An address contains CR or LF: `501 5.1.3` | `notCreated` with `forbiddenToSend` | `notCreated` with `forbiddenToSend` for that message; the messages after it are sent |
+| An address is not ASCII, and the relay does not support SMTPUTF8: `553 5.6.7` | `notCreated` with `forbiddenToSend` | `notCreated` with `forbiddenToSend` for that message; the messages after it are sent |
 
-After a refusal, the `description` contains the reply of the relay. After a connection failure before the end of the message, the `description` is `451 4.4.0 Upstream send error`. After `serverUnavailable` or `rateLimit`, send the same messages again later.
+After a refusal, the `description` contains the reply of the relay. yarilo gives the two replies `501 5.1.3` and `553 5.6.7` itself, before it sends the message to the relay. These two refusals are permanent: do not send the same message again without a change of the address. After a connection failure before the end of the message, the `description` is `451 4.4.0 Upstream send error`. After `serverUnavailable` or `rateLimit`, send the same messages again later.
 
 After a connection failure after the end of the message, the relay can have accepted the message. The `description` of `forbiddenToSend` tells you this. Before you send that message again, make sure that the recipients did not get it. If you send it again, the recipients can get two copies.
 
