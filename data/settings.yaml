@@ -2810,7 +2810,9 @@ jmap_login_service.push_backend_ping:
     How often `yarilo-jmap-login` asks the backend side of a push stream for a
     sign of life: an EventSource `ping` from the backend, a ping frame on a
     WebSocket. The client still gets only the pings it asked for, at its own
-    interval. Must be above `0` and below `push_backend_silence`.
+    interval. When a client asks for a longer ping than this one, its ping can
+    come up to half of `push_backend_ping` after its own interval. Must be above
+    `0` and below `push_backend_silence`.
 
 jmap_login_service.push_backend_silence:
   type: integer
@@ -2823,7 +2825,8 @@ jmap_login_service.push_backend_silence:
   description: |
     How long the backend side of a push stream may stay silent before it is
     taken as lost and reconnected, as after a pod that crashed without
-    closing its connections. Under `storage.mail_crypt.user_key: password` the
+    closing its connections. The time runs from the last sign of life: any
+    data on an EventSource, a message or a pong on a WebSocket. Under `storage.mail_crypt.user_key: password` the
     client's stream is closed instead. Must be above `push_backend_ping`.
 
 jmap_login_service.shutdown_poll_ms:
