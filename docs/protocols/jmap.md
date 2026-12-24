@@ -872,6 +872,12 @@ The second attempt follows at once, then one every
 Then the client gets `502`. A request any part of whose body reached a backend
 is never repeated; it gets `502` at once.
 
+A pod that crashed, rather than stopped, leaves an address nothing answers on,
+and the director keeps naming it until `director_service.backend_expire`. Each
+attempt on it fails after `backend_dial_timeout`, and the retries go on until
+the director names the new pod, which is why the window is longer than
+`backend_expire`.
+
 ### Push streams during a backend restart
 
 An EventSource stream that its backend ends is opened again with the id of
@@ -886,6 +892,12 @@ On a WebSocket:
   meanwhile arrives as one `StateChange`;
 - a request sent meanwhile waits for the new backend;
 - the client is still pinged.
+
+A pod that crashed may leave its connections open and silent. To see that,
+`yarilo-jmap-login` asks the backend for a sign of life every
+`push_backend_ping`, a `ping` on an EventSource and a ping frame on a
+WebSocket, and takes the backend as lost after `push_backend_silence` without
+one. A client gets only the pings it asked for, at its own interval.
 
 Without a backend within `push_reconnect_window` the stream ends and a
 WebSocket closes with `1012`. With `storage.mail_crypt.user_key: password`

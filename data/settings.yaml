@@ -444,10 +444,13 @@ director_service.backend_expire:
   unit: seconds
   default: 30
   helm: components.director.backend_expire
-  see_also: [backend_register.register_interval]
+  see_also: [backend_register.register_interval, jmap_login_service.backend_retry_window]
   description: |
     Missed heartbeats for this long remove a backend from the ring on every
     director, and its users are rehashed onto the other backends of its tag.
+    Until then a pod that crashed is still the answer for its users. Must be
+    below `jmap_login_service.backend_retry_window` when the director routes
+    JMAP.
 
 backend_register.director_addr:
   type: string
@@ -2749,17 +2752,35 @@ jmap_login_service.backend_idle_conns:
 jmap_login_service.backend_retry_window:
   type: integer
   unit: seconds
-  default: 30
+  default: 45
   helm: components.jmapLogin.backend_retry_window
   added: 2.4.10
-  see_also: [backend_register.readiness_touch_interval, jmap_login_service.http_timeout]
+  see_also: [backend_register.readiness_touch_interval, jmap_login_service.http_timeout, jmap_login_service.backend_dial_timeout, director_service.backend_expire]
   description: |
     How long a request that never reached its backend keeps being tried on
     the backend the director names now. The second attempt follows the first
     at once, the next ones come every `backend_register.readiness_touch_interval`,
     and after this the client gets `502`. See
     [requests during a backend restart](/protocols/jmap#requests-during-a-backend-restart).
-    `0` answers `502` at once. Must be below `http_timeout`.
+    A pod that crashed stays the director's answer for up to
+    `director_service.backend_expire`, so the window covers that. `0` answers
+    `502` at once. Load refuses a value not above `backend_dial_timeout` or,
+    when the director routes, `director_service.backend_expire`, and one not
+    below `http_timeout`.
+
+jmap_login_service.backend_dial_timeout:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: components.jmapLogin.backend_dial_timeout
+  added: 2.4.10
+  advanced: true
+  see_also: [jmap_login_service.backend_retry_window]
+  description: |
+    How long a connection to a backend, the TLS handshake included, may take.
+    A pod that crashed leaves an address nothing answers on; past this the
+    attempt fails and the request is tried again. Must be above `0` and below
+    `backend_retry_window`.
 
 jmap_login_service.push_reconnect_window:
   type: integer
@@ -2776,6 +2797,38 @@ jmap_login_service.push_reconnect_window:
     Never under `storage.mail_crypt.user_key: password`: there the stream
     closes when its backend goes. `0` closes it at once. Must not be above
     `protocol.jmap.jmap_websocket_timeout`, unless that is `0`.
+
+jmap_login_service.push_backend_ping:
+  type: integer
+  unit: seconds
+  default: 10
+  helm: components.jmapLogin.push_backend_ping
+  added: 2.4.10
+  advanced: true
+  see_also: [jmap_login_service.push_backend_silence]
+  description: |
+    How often `yarilo-jmap-login` asks the backend side of a push stream for a
+    sign of life: an EventSource `ping` from the backend, a ping frame on a
+    WebSocket. The client still gets only the pings it asked for, at its own
+    interval. When a client asks for a longer ping than this one, its ping can
+    come up to half of `push_backend_ping` after its own interval. Must be above
+    `0` and below `push_backend_silence`.
+
+jmap_login_service.push_backend_silence:
+  type: integer
+  unit: seconds
+  default: 25
+  helm: components.jmapLogin.push_backend_silence
+  added: 2.4.10
+  advanced: true
+  see_also: [jmap_login_service.push_backend_ping, jmap_login_service.push_reconnect_window]
+  description: |
+    How long the backend side of a push stream may stay silent before it is
+    taken as lost and reconnected, as after a pod that crashed without
+    closing its connections. The time runs from the last sign of life: any
+    data on an EventSource, a message or a pong on a WebSocket. Under
+    `storage.mail_crypt.user_key: password` the client's stream is closed
+    instead. Must be above `push_backend_ping`.
 
 jmap_login_service.shutdown_poll_ms:
   type: integer
