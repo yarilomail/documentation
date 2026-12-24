@@ -2697,11 +2697,13 @@ jmap_login_service.http_timeout:
   helm: components.jmapLogin.http_timeout
   added: 2.4.10
   advanced: true
-  see_also: [jmap_login_service.backend_retry_window]
+  see_also: [jmap_login_service.backend_retry_window, jmap_login_service.backend_response_header_timeout, jmap_login_service.backend_user_timeout]
   description: |
     How long reading one request and writing its response may take. Push
     streams, over EventSource and WebSocket, are not bound by it. Load refuses
-    `0`, and a value not above `backend_retry_window`.
+    `0`, and a value not above `backend_retry_window`. Load also refuses a
+    value that is not above `backend_response_header_timeout`, and a value
+    that is not above two times `backend_user_timeout`.
 
 jmap_login_service.http_idle_timeout:
   type: integer
@@ -2729,14 +2731,18 @@ jmap_login_service.backend_idle_conn_timeout:
 jmap_login_service.backend_response_header_timeout:
   type: integer
   unit: seconds
-  default: 60
+  default: 50
   helm: components.jmapLogin.backend_response_header_timeout
   added: 2.4.10
   advanced: true
+  see_also: [jmap_login_service.http_timeout, jmap_login_service.backend_user_timeout]
   description: |
     How long `yarilo-jmap-login` waits for a backend to start its response.
     A request body is sent only after the backend asks for it with
     `100 Continue`, and this also bounds that wait. Must be above `0`.
+
+    The value must be below `http_timeout`. Then the client gets the `502`
+    before its connection closes.
 
 jmap_login_service.backend_idle_conns:
   type: integer
@@ -2781,6 +2787,42 @@ jmap_login_service.backend_dial_timeout:
     A pod that crashed leaves an address nothing answers on; past this the
     attempt fails and the request is tried again. Must be above `0` and below
     `backend_retry_window`.
+
+jmap_login_service.backend_user_timeout:
+  type: integer
+  unit: seconds
+  default: 20
+  helm: components.jmapLogin.backend_user_timeout
+  added: 2.4.10
+  advanced: true
+  see_also: [jmap_login_service.backend_response_header_timeout, jmap_login_service.http_timeout, jmap_login_service.backend_retry_window]
+  description: |
+    The maximum time that data to a backend can stay without an
+    acknowledgement, or stay in the send buffer, before the kernel closes the
+    connection. It is also the keepalive idle time and the keepalive interval
+    of each connection to a backend.
+
+    A pod that stopped can leave connections that are open but silent. On
+    Linux, such a connection closes after this time:
+
+    - If the pod did not receive the request, the request goes to the retry.
+    - If the pod received the request, the client gets `502` approximately two
+      times this value after the last byte. The request is not sent again.
+
+    A backend that operates but does not read a request body for longer than
+    this value also loses the connection, and that request gets `502`. This
+    applies only to a body that is larger than the buffers.
+
+    On FreeBSD, the kernel has no limit for data without an acknowledgement.
+    This value sets only the keepalive: a connection that waits for a response
+    from a pod that stopped closes after approximately ten times this value.
+    Other requests wait until `backend_response_header_timeout`. A backend on
+    the same host closes its connections when it stops.
+
+    `0` keeps the defaults of the kernel. Load refuses a value that is not
+    below `backend_response_header_timeout`, a value whose two times are not
+    below `http_timeout`, and a value that, with `backend_dial_timeout` added,
+    is not below `backend_retry_window`.
 
 jmap_login_service.push_reconnect_window:
   type: integer

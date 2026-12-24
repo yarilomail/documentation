@@ -878,6 +878,12 @@ attempt on it fails after `backend_dial_timeout`, and the retries go on until
 the director names the new pod, which is why the window is longer than
 `backend_expire`.
 
+A pod that crashed can also leave open connections that are already in use.
+On Linux, `backend_user_timeout` closes such a connection. A request that the
+pod did not receive then goes to the retry. A request that the pod received
+gets `502`, approximately two times `backend_user_timeout` after the last
+byte.
+
 ### Push streams during a backend restart
 
 An EventSource stream that its backend ends is opened again with the id of
