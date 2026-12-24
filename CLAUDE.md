@@ -58,6 +58,19 @@ GitHub). Apply these conventions to every page:
   roadmap" tables in install/config guides). Status belongs in the relevant
   design page, if anywhere.
 
+## Simplified Technical English
+
+Write the documentation to ASD-STE100 Simplified Technical English, Issue 9.
+Use the `asd-ste100` skill to write and examine the text.
+
+- Write all new text and all changed text to ASD-STE100.
+- Do not change existing text only to make it agree with ASD-STE100.
+- The official ASD-STE100 dictionary is not available. Thus, each PR that
+  adds or changes text must have this statement in its description:
+  "Vocabulary was checked against known rulings and high-risk patterns only,
+  not against the official ASD-STE100 Part 2 dictionary. Full compliance
+  requires verification against the official standard."
+
 ## Search metadata
 
 What a search engine, a link preview and an AI crawler read from a page. Two
