@@ -1083,9 +1083,12 @@ If the relay does not accept a message, the response shows one of these errors. 
 |---|---|---|
 | Permanent refusal (5xx) | `notCreated` with `forbiddenToSend` | `notCreated` with `forbiddenToSend` for that message |
 | Temporary refusal (4xx) | method error `serverUnavailable` | `notCreated` with `rateLimit` for that message and for all messages after it |
-| Connection failure | method error `serverFail` | `notCreated` with `serverFail` for that message and for all messages after it |
+| Connection failure before the end of the message | method error `serverUnavailable` | `notCreated` with `rateLimit` for that message and for all messages after it |
+| Connection failure after the end of the message, before the reply | `notCreated` with `forbiddenToSend` | `notCreated` with `forbiddenToSend` for that message; the messages after it are sent |
 
-For `forbiddenToSend`, `serverUnavailable` and `rateLimit`, the `description` contains the reply of the relay. After `serverUnavailable` or `rateLimit`, send the same messages again later. After `serverFail`, the relay can have accepted the message before the connection stopped. If you send that message again, the recipients can get two copies.
+After a refusal, the `description` contains the reply of the relay. After a connection failure before the end of the message, the `description` is `451 4.4.0 Upstream send error`. After `serverUnavailable` or `rateLimit`, send the same messages again later.
+
+After a connection failure after the end of the message, the relay can have accepted the message. The `description` of `forbiddenToSend` tells you this. Before you send that message again, make sure that the recipients did not get it. If you send it again, the recipients can get two copies.
 
 ### Records
 
