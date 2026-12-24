@@ -1077,7 +1077,15 @@ The draft can be created in the same request, by an `Email/set` call before this
 - The message is sent at once: `undoStatus` is `final`, `maxDelayedSend` is `0`, and cancelling answers `cannotUnsend`.
 - `onSuccessUpdateEmail` and `onSuccessDestroyEmail` run one `Email/set`, whose response comes right after the `EmailSubmission/set` one.
 
-A refusal by the relay that is final (5xx) answers `forbiddenToSend` with the relay's reply. A temporary one (4xx, a relay that does not answer) fails the whole call with `serverFail` while nothing in the call has been sent yet, so the client sends again later. Once a message of the call has gone out, the sent ones are reported in `created` as usual, and the one the relay refused, with every one after it, comes back in `notCreated` with type `serverFail`: retry those, not the whole call.
+If the relay does not accept a message, the response shows one of these errors. The messages that the relay accepted before that message are in `created`.
+
+| Relay result | No message of the call is sent | One or more messages of the call are sent |
+|---|---|---|
+| Permanent refusal (5xx) | `notCreated` with `forbiddenToSend` | `notCreated` with `forbiddenToSend` for that message |
+| Temporary refusal (4xx) | method error `serverUnavailable` | `notCreated` with `rateLimit` for that message and for all messages after it |
+| Connection failure | method error `serverFail` | `notCreated` with `serverFail` for that message and for all messages after it |
+
+For `forbiddenToSend`, `serverUnavailable` and `rateLimit`, the `description` contains the reply of the relay. After `serverUnavailable` or `rateLimit`, send the same messages again later. After `serverFail`, the relay can have accepted the message before the connection stopped. If you send that message again, the recipients can get two copies.
 
 ### Records
 
