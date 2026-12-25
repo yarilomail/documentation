@@ -36,7 +36,7 @@ The chart sets the environment in every pod that carries `yarctl`, so no flags a
 
 - The director pod has no `YARILO_ADMIN_TYPE`, so every plane is available.
 - Backend, `yarilo-backend-api` and login pods set `YARILO_ADMIN_TYPE=backend`. There the `backend` prefix is implicit, and `yarctl director …` is refused.
-- `yarctl policyd …` is accepted in every pod. The chart does not set its URL or token.
+- `yarctl policyd …` is accepted in every pod. The chart sets its URL and token in the `backend-api` container only, from `components.backendAPI.policyd` (see [`policyd`](#policyd)).
 
 The variables:
 
@@ -92,7 +92,7 @@ yarctl director -O json ring status
 | `--backend-port` | `$YARILO_BACKEND_API_PORT` or `9105` | `backend <service>` | Backend API port when routing by user |
 | `--route-by-user` | `$YARILO_ADMIN_ROUTE_BY_USER` or `auto` | `backend <service>` | `auto`, `on` or `off` |
 | `--policyd-url` | `$YARILO_POLICYD_URL` or `https://localhost:12342` | `policyd` | `yarilo-policyd` admin port base URL |
-| `--policyd-token` | `$YARILO_POLICYD_TOKEN` | `policyd` | `yarilo-policyd` admin Bearer token |
+| `--policyd-token` | `$YARILO_POLICYD_TOKEN` | `policyd` | `yarilo-policyd` admin Bearer token; give it with the variable, because an argument shows in the process list and the shell history |
 | `--tls-cert`, `--tls-key`, `--tls-ca`, `--tls-server-name` | `$YARILO_ADMIN_TLS_*` | `backend <service>`, `auth cache`, `policyd` | HTTPS to the backend API and to the `yarilo-policyd` admin port |
 | `-O` | `human` | all | `human` or `json`; see [Output](#output) |
 
@@ -1255,15 +1255,28 @@ yarctl policyd reset  --user <user> [--send] [--receive]
 yarctl policyd stats
 ```
 
-The admin port uses only HTTPS with internal mTLS. It accepts a client certificate of the internal CA with a role in `admin_tls_roles` of policyd, `admin` or `policyd` by default. In the yarilo chart, the `backend-api` container has the certificate of the `admin` role, and `YARILO_ADMIN_TLS_*` points to it. Run the command there, and give the URL and the token of the admin port:
+The admin port uses only HTTPS with internal mTLS. It accepts a client certificate of the internal CA with a role in `admin_tls_roles` of policyd, `admin` or `policyd` by default. In the yarilo chart, the `backend-api` container has the certificate of the `admin` role, and `YARILO_ADMIN_TLS_*` points to it. Run the command in that container.
 
-```sh
-kubectl exec -it <backend-api-pod> -c backend-api -- \
-  yarctl policyd status --user alice@example.com \
-  --policyd-url https://<policyd-service>.<namespace>.svc:12342 --policyd-token <token>
+Set the URL and the token of the admin port in the values of the yarilo chart:
+
+```yaml
+components:
+  backendAPI:
+    policyd:
+      url: "https://<policyd-service>.<namespace>.svc:12342"
+      tokenSecret: <secret>
 ```
 
-The token is in the Secret `<policyd release>-policyd-api-token`, key `token`, in the namespace of policyd.
+- `url` sets `YARILO_POLICYD_URL` in the `backend-api` container.
+- `tokenSecret` names a Secret in the namespace of yarilo, with the key `token`. The chart sets `YARILO_POLICYD_TOKEN` from it. The pod starts also when the Secret is not there; then `yarctl policyd` gets `unauthorized`.
+- The value of `token` is the token of the admin port: the Secret `<policyd release>-policyd-api-token`, key `token`, in the namespace of policyd. Copy it into the namespace of yarilo; a pod cannot read a Secret of another namespace.
+- When a value is empty, the chart sets no variable.
+
+Then run the command with no URL and no token argument:
+
+```sh
+kubectl exec -it <backend-api-pod> -c backend-api -- yarctl policyd status --user alice@example.com
+```
 
 `status` shows the two directions of the user in the current clock hour. It only reads: it changes no counter.
 
