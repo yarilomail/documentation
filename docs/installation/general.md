@@ -296,7 +296,9 @@ Read by the IMAP, POP3, Submission and ManageSieve login proxies.
 
 A process that starts while a dependency rolls waits for it instead of exiting into a restart loop. The wait applies at startup only; requests do not use it.
 
-<!-- @settings auth_service.auth_startup_wait locks_client.locks_client_startup_wait -->
+The connection to yarilo-locks has one more limit: after the startup wait ends, the last connection can take up to `locks_client_dial_timeout`.
+
+<!-- @settings auth_service.auth_startup_wait locks_client.locks_client_startup_wait locks_client.locks_client_dial_timeout -->
 
 ## Connections to yarilo-auth
 
