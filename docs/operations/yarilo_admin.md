@@ -5,13 +5,14 @@ description: "yarctl, the unified operator CLI for yarilo: user and mailbox mana
 
 # yarctl
 
-Unified operator CLI for yarilo. Three top-level planes:
+Unified operator CLI for yarilo. Four top-level planes:
 
 | Plane | Talks to | What |
 |:---|:---|:---|
 | `director` | `yarilo-director` `:9103` | ring, backends, per-user routing |
 | `backend` | `yarilo-backend-api` `:9105` | per-account storage state: dict, acl, quota, folder, user, index, mdbox, subscriptions, specialuse, sieve, metadata, mailbox, who, sessions, fts, warden |
 | `auth` | `yarilo-backend-api` `:9105`, which passes the request to `yarilo-auth` | password tests, passdb lookup, auth cache status and flush; SCRAM verifiers are derived locally |
+| `policyd` | `yarilo-policyd` admin port `:12342` | limits, use and state of a mailbox, counter reset, counters of the service |
 
 The `director` and `backend` planes speak JSON over HTTP with Bearer-token auth; an IP allow-list can be added on top. The director API is always plain HTTP. The backend API serves HTTPS when internal TLS is on; the chart then sets `YARILO_ADMIN_TLS_*` for `yarctl`, and the `--tls-*` flags do the same by hand. See [Director API](/architecture/director_api) and [Backend API](/architecture/backend_api) for the wire references.
 
@@ -35,6 +36,7 @@ The chart sets the environment in every pod that carries `yarctl`, so no flags a
 
 - The director pod has no `YARILO_ADMIN_TYPE`, so every plane is available.
 - Backend, `yarilo-backend-api` and login pods set `YARILO_ADMIN_TYPE=backend`. There the `backend` prefix is implicit, and `yarctl director …` is refused.
+- `yarctl policyd …` is accepted in every pod. The chart sets its URL and token in the `yarilo-backend-api` container only, from `components.backendAPI.policyd` (see [`policyd`](#policyd)).
 
 The variables:
 
@@ -46,7 +48,9 @@ The variables:
 | `YARILO_BACKEND_API_TOKEN` | - | Backend API Bearer token (fallback: `BACKEND_API_TOKEN`) |
 | `YARILO_BACKEND_API_PORT` | `9105` | Backend API port on the pod a per-user operation is routed to |
 | `YARILO_ADMIN_ROUTE_BY_USER` | `auto` | Route per-user backend operations to the user's pod through a director `LOOKUP` |
-| `YARILO_ADMIN_TYPE` | - | `backend`, `director` or `auth`: the plane this container serves; the plane word becomes optional |
+| `YARILO_POLICYD_URL` | `https://localhost:12342` | `yarilo-policyd` admin port base URL (used by `policyd` subcommands) |
+| `YARILO_POLICYD_TOKEN` | - | `yarilo-policyd` admin Bearer token |
+| `YARILO_ADMIN_TYPE` | - | `backend`, `director`, `auth` or `policyd`: the plane this container serves; the plane word becomes optional |
 | `YARILO_API_URL`, `YARILO_API_TOKEN` | - | URL and token for the plane named by `YARILO_ADMIN_TYPE`; override the plane-specific variables |
 | `YARILO_ADMIN_TLS_CERT`, `_KEY`, `_CA`, `_SERVER_NAME` | - | Client certificate, key, CA and server name for HTTPS to the backend API |
 
@@ -87,7 +91,9 @@ yarctl director -O json ring status
 | `--backend-token` | `$YARILO_BACKEND_API_TOKEN` or `$BACKEND_API_TOKEN` | `backend <service>`, `auth cache` | Backend API Bearer token |
 | `--backend-port` | `$YARILO_BACKEND_API_PORT` or `9105` | `backend <service>` | Backend API port when routing by user |
 | `--route-by-user` | `$YARILO_ADMIN_ROUTE_BY_USER` or `auto` | `backend <service>` | `auto`, `on` or `off` |
-| `--tls-cert`, `--tls-key`, `--tls-ca`, `--tls-server-name` | `$YARILO_ADMIN_TLS_*` | `backend <service>`, `auth cache` | HTTPS to the backend API |
+| `--policyd-url` | `$YARILO_POLICYD_URL` or `https://localhost:12342` | `policyd` | `yarilo-policyd` admin port base URL |
+| `--policyd-token` | `$YARILO_POLICYD_TOKEN` | `policyd` | `yarilo-policyd` admin Bearer token; give it with the variable, because an argument shows in the process list and the shell history |
+| `--tls-cert`, `--tls-key`, `--tls-ca`, `--tls-server-name` | `$YARILO_ADMIN_TLS_*` | `backend <service>`, `auth cache`, `policyd` | HTTPS to the backend API and to the `yarilo-policyd` admin port |
 | `-O` | `human` | all | `human` or `json`; see [Output](#output) |
 
 The two URLs are separate by design: director-plane ops (ring,
@@ -131,6 +137,7 @@ that skip the prefix.
 | `backend crypt` | mail encryption at rest: status, re-encryption, keys | [below](#backend-crypt) |
 | `auth` | auth-cache flush, SCRAM verifier generation | [below](#auth) |
 | `backend warden` | connection accounting dump | [below](#warden) |
+| `policyd` | send and receive limits of a mailbox, counter reset, counters | [below](#policyd) |
 | `wait` | block until endpoints answer | [below](#wait) |
 | `config` | the configuration a process receives; a check without a start | [below](#config) |
 
@@ -1237,6 +1244,64 @@ yarctl backend warden unblock [--ip ADDR] [--user USER] [--output table|json]   
 
 **Effect:** `dump` reads. `unblock` removes a penalty and lowers counters
 that count connections no longer open; it ends no session.
+
+### `policyd`
+
+The limits and the counters of `yarilo-policyd`, from its admin port.
+
+```
+yarctl policyd status --user <user>
+yarctl policyd reset  --user <user> [--send] [--receive]
+yarctl policyd stats
+```
+
+The admin port uses only HTTPS with internal mTLS. It accepts a client certificate of the internal CA with a role in `admin_tls_roles` of policyd, `admin` or `policyd` by default. In the yarilo chart, the container `yarilo-backend-api` has the certificate of the `admin` role, and `YARILO_ADMIN_TLS_*` points to it. Run the command in that container.
+
+Set the URL and the token of the admin port in the values of the yarilo chart:
+
+```yaml
+components:
+  backendAPI:
+    policyd:
+      url: "https://<policyd-service>.<namespace>.svc:12342"
+      tokenSecret: <secret>
+```
+
+- `url` sets `YARILO_POLICYD_URL` in this container.
+- `tokenSecret` names a Secret in the namespace of yarilo, with the key `token`. The chart sets `YARILO_POLICYD_TOKEN` from it. The pod starts also when the Secret is not there; then `yarctl policyd` gets `unauthorized`.
+- The value of `token` is the token of the admin port: the Secret `<policyd release>-policyd-api-token`, key `token`, in the namespace of policyd. Copy it into the namespace of yarilo; a pod cannot read a Secret of another namespace.
+- When a value is empty, the chart sets no variable.
+
+Then run the command with no URL and no token argument:
+
+```sh
+kubectl exec -it <backend-api-pod> -c yarilo-backend-api -- yarctl policyd status --user alice@example.com
+```
+
+`status` shows the two directions of the user in the current clock hour. It only reads: it changes no counter.
+
+Show the state of a mailbox:
+
+```
+$ yarctl policyd status --user alice@example.com
+DIRECTION  MAILBOX  DOMAIN  GLOBAL  APPLIES  STATE    USED  LEFT  FREE AGAIN
+send       -        300     300     domain   ok       212   88    -
+receive    -        -       1000    global   limited  1000  0     15:00 UTC (in 7 min)
+```
+
+- `MAILBOX`, `DOMAIN` and `GLOBAL` are the limits of the three levels. A dash is a limit that is not set.
+- `APPLIES` is the level that gives the limit.
+- `STATE` is `ok`, `limited`, `exempt` (the limits are off for the mailbox), `unlimited` (the limit is 0) or `unknown` (the alias answer is not known).
+- `FREE AGAIN` is the end of the hour for a direction that is limited.
+- When policyd gives a partial answer, a line below the table gives the cause, for example `receive: <error>`.
+
+`reset` deletes the counter of the current hour. Name one direction or both: without `--send` or `--receive`, yarctl refuses the command. The send counter is on the login. The receive counter is on the mailbox that the user resolves to.
+
+`stats` shows the counters of the policyd pod that answers, from the start of that pod. One line shows one series and one set of labels.
+
+With `-O json`, the three commands print the answer of policyd without a change.
+
+**Effect:** `status` and `stats` read. `reset` deletes the counters of the current hour; the counters of earlier hours stay.
 
 ### `config`
 
