@@ -78,11 +78,33 @@ return one row with these columns:
 | `policyd_enabled` | `0` puts the mailbox outside the limits |
 | `policyd_send_mailbox`, `policyd_receive_mailbox` | the mailbox limits |
 | `policyd_send_domain`, `policyd_receive_domain` | the domain limits |
+| `policyd_send_blocked` | optional: a number that is not `0` blocks all sending of the mailbox |
 
 In the query, `%s` is the address and `%d` is its domain. policyd sends
 both as bound parameters, not as text of the query. A `NULL` value, no row,
 or a query that fails gives the next level. policyd keeps the answers for
 `sql_cache_ttl`. Use a database user that can only read.
+
+## Block the sending of a mailbox
+
+To stop all sending of one mailbox, return `policyd_send_blocked` from
+`limits_sql_query`. If the column is absent, `NULL` or `0`, the mailbox can
+send. Any other number blocks it. The block does not lock the mailbox: the
+mailbox can log in and receive mail.
+
+- A blocked mailbox gets `send_blocked_action` at `RCPT TO` and at the end
+  of the message. The default is `554 5.7.1 Sending is disabled for this
+  mailbox, contact the administrator`.
+- policyd does this check first, before the limits and before Redis. Thus
+  the block stays in effect when Redis does not answer. The block applies
+  also when `policyd_enabled` is `0`.
+- The answer comes through the same cache as the limits. A block, and the
+  removal of a block, take effect on each pod in `sql_cache_ttl` at most.
+  When the user database does not answer, policyd uses the last answer that
+  it has.
+- The block applies to all mail that goes through relay-mta, from
+  Submission and from JMAP. Mail that Sieve sends (a vacation reply, a
+  redirect) does not go through policyd, so the block does not stop it.
 
 ## Aliases
 
@@ -132,7 +154,8 @@ The log is JSON on standard output: one object for each line, with `time`,
 format. `log_level` sets the lowest level that policyd writes: `debug`,
 `info` (default), `warn` or `error`.
 
-- **INFO:** each refusal by a limit, and a new Redis master. When Redis
+- **INFO:** each refusal by a limit, each request of a blocked mailbox,
+  and a new Redis master. When Redis
   answers again after a failure, policyd writes one INFO line.
 - **Debug:** one line for each other decision of policyd.
 - **ERROR:** a failure of Redis or of the user database, one line in
@@ -231,6 +254,7 @@ stops the start.
 | `redis_retry_after` | `10s` |
 | `on_redis_error`, `defer_action` | `dunno`, `451 4.3.0 Rate limit service unavailable` |
 | `send_refused_action`, `receive_refused_action` | `450 4.7.1` and a text |
+| `send_blocked_action` | `554 5.7.1 Sending is disabled for this mailbox, contact the administrator`; a 4xx or a 5xx code, one line |
 | `sql_driver`, `sql_dsn` | none; both or none |
 | `limits_sql_query`, `alias_sql_query` | none |
 | `sql_timeout`, `sql_cache_ttl`, `sql_max_conns` | `2s`, `60s`, `10` |
@@ -249,7 +273,7 @@ for Redis: without Redis, a request gets the action of `on_redis_error`.
 
 | Metric | Meaning |
 |:---|:---|
-| `yarilo_policyd_requests_total{direction,state,result}` | requests: `allowed`, `refused`, `exempt`, `unlimited`, `error`, `unauthenticated`, `misconfigured` |
+| `yarilo_policyd_requests_total{direction,state,result}` | requests: `allowed`, `refused`, `blocked`, `exempt`, `unlimited`, `error`, `unauthenticated`, `misconfigured` |
 | `yarilo_policyd_refusals_total{direction,level}` | refusals, by the level of the limit |
 | `yarilo_policyd_backend_errors_total{backend}` | calls to `redis` or `sql` that failed |
 | `yarilo_policyd_redis_skipped_total` | requests that got `on_redis_error` without a call to Redis |

@@ -1278,7 +1278,7 @@ Then run the command with no URL and no token argument:
 kubectl exec -it <backend-api-pod> -c yarilo-backend-api -- yarctl policyd status --user alice@example.com
 ```
 
-`status` shows the two directions of the user in the current clock hour. It only reads: it changes no counter.
+`status` shows the two directions of the user in their current windows. It only reads: it changes no counter.
 
 Show the state of a mailbox:
 
@@ -1291,17 +1291,17 @@ receive    -        -       1000    global   limited  1000  0     15:00 UTC (in 
 
 - `MAILBOX`, `DOMAIN` and `GLOBAL` are the limits of the three levels. A dash is a limit that is not set.
 - `APPLIES` is the level that gives the limit.
-- `STATE` is `ok`, `limited`, `exempt` (the limits are off for the mailbox), `unlimited` (the limit is 0) or `unknown` (the alias answer is not known).
-- `FREE AGAIN` is the end of the hour for a direction that is limited.
+- `STATE` is `ok`, `limited`, `exempt` (the limits are off for the mailbox), `unlimited` (the limit is 0), `blocked` (send only: sending is blocked with `policyd_send_blocked`) or `unknown` (the alias answer is not known).
+- `FREE AGAIN` is the end of the window for a direction that is limited.
 - When policyd gives a partial answer, a line below the table gives the cause, for example `receive: <error>`.
 
-`reset` deletes the counter of the current hour. Name one direction or both: without `--send` or `--receive`, yarctl refuses the command. The send counter is on the login. The receive counter is on the mailbox that the user resolves to.
+`reset` deletes the counter of the current window. Name one direction or both: without `--send` or `--receive`, yarctl refuses the command. The send counter is on the login. The receive counter is on the mailbox that the user resolves to.
 
 `stats` shows the counters of the policyd pod that answers, from the start of that pod. One line shows one series and one set of labels.
 
 With `-O json`, the three commands print the answer of policyd without a change.
 
-**Effect:** `status` and `stats` read. `reset` deletes the counters of the current hour; the counters of earlier hours stay.
+**Effect:** `status` and `stats` read. `reset` deletes the counters of the current window; the next message opens a new window.
 
 ### `config`
 
