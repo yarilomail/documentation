@@ -279,10 +279,12 @@ The service has always handled each connection on its own goroutine - the
 client side was the bottleneck. Connections open on demand, so a pool of four
 costs nothing until four calls actually overlap.
 
-A caller that finds every connection busy waits up to the dial timeout and then
-gets a distinct "no free connection" error, so an operator can tell "the service
-is busy" from "the service failed". Setting it to `1` reproduces the previous
-single-connection behaviour exactly.
+A caller that finds every connection busy waits up to `fts_dial_timeout` and
+then gets a distinct "no free connection" error, so an operator can tell "the
+service is busy" from "the service failed". Setting `fts_max_conns` to `1`
+reproduces the previous single-connection behaviour exactly.
+
+<!-- @settings fts.fts_dial_timeout -->
 
 ### Migrating a configuration
 

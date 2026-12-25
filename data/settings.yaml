@@ -259,8 +259,21 @@ locks_client.locks_client_startup_wait:
   unit: seconds
   default: 30
   helm: components.locks.client.startup_wait
+  see_also: [locks_client.locks_client_dial_timeout]
   description: |
     Time to wait for yarilo-locks at startup. `0` does not wait.
+
+locks_client.locks_client_dial_timeout:
+  type: integer
+  unit: seconds
+  default: 10
+  helm: components.locks.client.dial_timeout
+  added: 2.4.10
+  see_also: [locks_client.locks_client_startup_wait]
+  description: |
+    Time for the last connection to yarilo-locks after the startup wait ends.
+    The full startup limit is `locks_client_startup_wait` plus this value.
+    Load refuses `0`.
 
 auth_client.auth_client_pool_size:
   type: integer
@@ -4583,6 +4596,16 @@ fts.fts_index_lock_wait:
   description: |
     How long an indexing pass queues for a user's full-text index before it is
     reported busy and left to the background retry. Load refuses `0`.
+
+fts.fts_dial_timeout:
+  type: integer
+  unit: seconds
+  default: 10
+  helm: fts.fts_dial_timeout
+  added: 2.4.10
+  description: |
+    Time for one connection from a session process to `yarilo-fts`. It is also
+    the time a call waits for a free connection in the pool. Load refuses `0`.
 
 sasl_login.listen:
   type: string
