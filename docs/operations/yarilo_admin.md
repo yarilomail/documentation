@@ -1268,7 +1268,7 @@ components:
 ```
 
 - `url` sets `YARILO_POLICYD_URL` in this container.
-- `tokenSecret` names a Secret in the namespace of yarilo, with the key `token`. The chart sets `YARILO_POLICYD_TOKEN` from it. The pod starts also when the Secret is not there; then `yarctl policyd` gets `unauthorized`.
+- `tokenSecret` names a Secret in the namespace of yarilo, with the key `token`. The chart sets `YARILO_POLICYD_TOKEN` from it. The pod starts also when the Secret is not there; then `yarctl policyd` gets `unauthorized`. The container reads the Secret only when it starts. If you create the Secret after the pod started, restart the pod: for example `kubectl -n <namespace> rollout restart statefulset/<release>-backend`, or the backend-api Deployment.
 - The value of `token` is the token of the admin port: the Secret `<policyd release>-policyd-api-token`, key `token`, in the namespace of policyd. Copy it into the namespace of yarilo; a pod cannot read a Secret of another namespace.
 - When a value is empty, the chart sets no variable.
 
