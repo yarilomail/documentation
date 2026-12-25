@@ -36,7 +36,7 @@ The chart sets the environment in every pod that carries `yarctl`, so no flags a
 
 - The director pod has no `YARILO_ADMIN_TYPE`, so every plane is available.
 - Backend, `yarilo-backend-api` and login pods set `YARILO_ADMIN_TYPE=backend`. There the `backend` prefix is implicit, and `yarctl director …` is refused.
-- `yarctl policyd …` is accepted in every pod. The chart sets its URL and token in the `backend-api` container only, from `components.backendAPI.policyd` (see [`policyd`](#policyd)).
+- `yarctl policyd …` is accepted in every pod. The chart sets its URL and token in the `yarilo-backend-api` container only, from `components.backendAPI.policyd` (see [`policyd`](#policyd)).
 
 The variables:
 
@@ -1255,7 +1255,7 @@ yarctl policyd reset  --user <user> [--send] [--receive]
 yarctl policyd stats
 ```
 
-The admin port uses only HTTPS with internal mTLS. It accepts a client certificate of the internal CA with a role in `admin_tls_roles` of policyd, `admin` or `policyd` by default. In the yarilo chart, the `backend-api` container has the certificate of the `admin` role, and `YARILO_ADMIN_TLS_*` points to it. Run the command in that container.
+The admin port uses only HTTPS with internal mTLS. It accepts a client certificate of the internal CA with a role in `admin_tls_roles` of policyd, `admin` or `policyd` by default. In the yarilo chart, the container `yarilo-backend-api` has the certificate of the `admin` role, and `YARILO_ADMIN_TLS_*` points to it. Run the command in that container.
 
 Set the URL and the token of the admin port in the values of the yarilo chart:
 
@@ -1267,7 +1267,7 @@ components:
       tokenSecret: <secret>
 ```
 
-- `url` sets `YARILO_POLICYD_URL` in the `backend-api` container.
+- `url` sets `YARILO_POLICYD_URL` in this container.
 - `tokenSecret` names a Secret in the namespace of yarilo, with the key `token`. The chart sets `YARILO_POLICYD_TOKEN` from it. The pod starts also when the Secret is not there; then `yarctl policyd` gets `unauthorized`.
 - The value of `token` is the token of the admin port: the Secret `<policyd release>-policyd-api-token`, key `token`, in the namespace of policyd. Copy it into the namespace of yarilo; a pod cannot read a Secret of another namespace.
 - When a value is empty, the chart sets no variable.
@@ -1275,7 +1275,7 @@ components:
 Then run the command with no URL and no token argument:
 
 ```sh
-kubectl exec -it <backend-api-pod> -c backend-api -- yarctl policyd status --user alice@example.com
+kubectl exec -it <backend-api-pod> -c yarilo-backend-api -- yarctl policyd status --user alice@example.com
 ```
 
 `status` shows the two directions of the user in the current clock hour. It only reads: it changes no counter.
