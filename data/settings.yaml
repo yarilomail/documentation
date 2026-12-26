@@ -4776,10 +4776,12 @@ auth_service.resume_ticket_key:
     the login pod at login, and accepts the ticket again only from the same
     login role, for the same user and session, to resume the session. When
     the key is empty, the auth service gives no tickets and no session is
-    resumed. Resume also needs `warden_service.listen`: the auth service
-    asks the warden if the session is still live. The chart generates the
-    key into the Secret `<release>-auth-resume-key` and keeps it across
-    upgrades.
+    resumed; with `login.backend_resume_window` above `0` it writes a
+    warning at start. Resume also needs `warden_service.listen`: the auth
+    service asks the warden if the session is still live. The chart
+    generates the key into the Secret `<release>-auth-resume-key` and keeps
+    it across upgrades. Without the chart, set a random value of your own,
+    for example from `openssl rand -base64 36`.
 
 warden_service.addr:
   type: string

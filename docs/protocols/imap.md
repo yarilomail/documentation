@@ -92,7 +92,7 @@ A session that is not resumed gets `* BYE [UNAVAILABLE]` and the client must log
 | Reason (`reason` label) | Cause |
 |:---|:---|
 | `password` | the user's mail is encrypted with a key from the password (`user_key: password`): the new backend cannot open it without the password |
-| `not_resumable` | the backend is from an older release, or the auth service gives no tickets ([`resume_ticket_key`](#auth_service.resume_ticket_key) is empty) |
+| `not_resumable` | the backend is from an older release, which does not resume |
 | `no_snapshot` | the session state was not received, or it is larger than [`imap_resume_state_max_size`](#protocol.imap.imap_resume_state_max_size) |
 | `view_open` | the connection broke while the backend changed the client's view of the folder |
 | `mid_line` | the connection broke in a response that cannot continue, other than `FETCH` data |
@@ -102,6 +102,8 @@ A session that is not resumed gets `* BYE [UNAVAILABLE]` and the client must log
 | `refused` | the new backend cannot open the session from its state: for example, the folder's `UIDVALIDITY` changed, or the backend cannot rebuild the client's view of the folder |
 
 A session that the client ends with `LOGOUT`, or that an administrator kicks, is not resumed.
+
+Resume needs the key [`resume_ticket_key`](#auth_service.resume_ticket_key) on the auth service. The Helm chart generates it. An install without the chart (a single host, the FreeBSD port) must set the key itself, for example from `openssl rand -base64 36`. Without the key, the auth service writes a warning at start, the login pod asks the backend for no session state, and a backend restart closes the IMAP sessions, as in releases before 2.4.11. These sessions are not counted in `yarilo_login_sessions_dropped_total`.
 
 The login pod exports `yarilo_login_sessions_resumed_total` and `yarilo_login_sessions_dropped_total` (by `reason`), both by `protocol`, and `yarilo_login_resume_seconds` (the time from the break to the session on the new backend).
 
