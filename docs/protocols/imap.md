@@ -72,6 +72,43 @@ The login pod exports `yarilo_login_compress_sessions` (compressed sessions now)
 
 ---
 
+## Session resume after a backend restart
+
+When a backend pod stops, `yarilo-imap-login` keeps the client's IMAP sessions. It opens each session again on the backend that the director names, and the client stays connected. A backend restart, a rolling upgrade or a node loss then does not close the IMAP clients.
+
+The backend sends the login pod the state of each session when the state changes: the selected folder, the messages and flags the client knows, the saved search result (RFC 5182), the enabled extensions and the NOTIFY settings. The new backend opens the session from this state. It sends the client the flag changes and new messages that the client did not see, as on a `NOOP`. It sends `EXPUNGE` responses only at the points where RFC 9051 §7.5.1 permits them.
+
+Commands that were in progress when the connection broke:
+
+- `IDLE` continues. The client gets no new `+`.
+- A `FETCH` that was sending message data continues from the byte where it stopped, if the message did not change.
+- `FETCH`, `SEARCH`, `STATUS`, `NOOP`, `LIST`, `LSUB`, `NAMESPACE`, `CAPABILITY`, `ID`, `GETQUOTA`, `GETQUOTAROOT`, `GETMETADATA` and `CHECK` are sent again to the new backend.
+- Other commands get `NO [UNAVAILABLE]`. The client can send them again.
+
+Commands that the client sends during the resume wait in the login pod, at most [`resume_held_commands`](#login.resume_held_commands). The login pod tries the backend at the pace of [`readiness_touch_interval`](/installation/deployment#backend_register.readiness_touch_interval) until [`backend_resume_window`](#login.backend_resume_window) ends. [`backend_user_timeout`](#login.backend_user_timeout) sets how fast the login pod finds a backend that stopped without closing its connections.
+
+A session that is not resumed gets `* BYE [UNAVAILABLE]` and the client must log in again. This occurs when:
+
+| Reason (`reason` label) | Cause |
+|:---|:---|
+| `password` | the user's mail is encrypted with a key from the password (`user_key: password`): the new backend cannot open it without the password |
+| `not_resumable` | the backend is from an older release, or the auth service gives no tickets ([`resume_ticket_key`](#auth_service.resume_ticket_key) is empty) |
+| `no_snapshot` | the session state was not received, or it is larger than [`imap_resume_state_max_size`](#protocol.imap.imap_resume_state_max_size) |
+| `view_open` | the connection broke while the backend changed the client's view of the folder |
+| `mid_line` | the connection broke in a response that cannot continue, other than `FETCH` data |
+| `held_full` | the client sent more commands than `resume_held_commands` during the resume |
+| `window` | no backend took the session before `backend_resume_window` ended |
+| `credential` | the auth service refused the resume: the user is unknown or disabled, the login is not permitted from the client's network, or the session is no longer live |
+| `refused` | the new backend cannot open the session from its state: for example, the folder's `UIDVALIDITY` changed, or the backend cannot rebuild the client's view of the folder |
+
+A session that the client ends with `LOGOUT`, or that an administrator kicks, is not resumed.
+
+The login pod exports `yarilo_login_sessions_resumed_total` and `yarilo_login_sessions_dropped_total` (by `reason`), both by `protocol`, and `yarilo_login_resume_seconds` (the time from the break to the session on the new backend).
+
+<!-- @settings login.backend_resume_window login.backend_user_timeout login.resume_held_commands auth_service.resume_ticket_key -->
+
+---
+
 ## Message preview
 
 After login the server advertises `PREVIEW` (RFC 8970). `FETCH … PREVIEW` returns up to 200 characters of plain text from the message's first text part, the same text JMAP gives as [`preview`](/protocols/jmap#preview):

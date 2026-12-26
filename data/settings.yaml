@@ -246,6 +246,60 @@ login.transient_relogin_cap:
     the connection open for another login. This many such answers close the
     connection. Independent of `auth_max_attempts`. `0` closes on the first.
 
+login.backend_resume_window:
+  type: integer
+  unit: seconds
+  default: 120
+  helm: login.backend_resume_window
+  added: 2.4.11
+  see_also: [login.backend_user_timeout, login.resume_held_commands, protocol.imap.imap_resume_state_max_size, auth_service.resume_ticket_key]
+  description: |
+    The time that an IMAP login pod keeps a session after its connection to
+    the backend breaks. In this time, the login pod opens the session again
+    on the backend that the director names. The client stays connected and
+    sees no break. See
+    [Session resume after a backend restart](/protocols/imap#session-resume-after-a-backend-restart).
+    `0` turns resume off.
+
+    The value must be at least `director_service.backend_expire` plus
+    `backend_register.readiness_touch_interval` when the director routes the
+    sessions. It must also be more than `readiness_touch_interval` plus
+    `backend_user_timeout`. Yarilo does not start when one of these checks
+    fails.
+
+login.backend_user_timeout:
+  type: integer
+  unit: seconds
+  default: 20
+  helm: login.backend_user_timeout
+  added: 2.4.11
+  advanced: true
+  see_also: [login.backend_resume_window]
+  description: |
+    The maximum time that data to a backend can stay without an
+    acknowledgement before the kernel closes the connection. It is also the
+    keepalive idle time and the keepalive interval of each connection from a
+    login pod (IMAP, POP3, ManageSieve, Submission) to a backend. With it, a
+    login pod finds a backend that stopped without a FIN. `0` keeps the
+    kernel's own values.
+
+    On FreeBSD, the kernel has no limit for data without an acknowledgement.
+    This value sets only the keepalive: an idle connection closes after
+    approximately ten times this value, and a connection with data in flight
+    closes at the kernel's retransmit limit.
+
+login.resume_held_commands:
+  type: integer
+  default: 32
+  helm: login.resume_held_commands
+  added: 2.4.11
+  advanced: true
+  see_also: [login.backend_resume_window]
+  description: |
+    The number of commands that a client can send while its session waits
+    for a resume. The login pod keeps these commands and sends them to the
+    new backend. One more command ends the session. Must be greater than `0`.
+
 auth_service.auth_startup_wait:
   type: integer
   unit: seconds
@@ -3140,6 +3194,22 @@ protocol.imap.imap_max_line_length:
   description: |
     Maximum IMAP command line length. `0` is unlimited.
 
+protocol.imap.imap_resume_state_max_size:
+  type: integer
+  unit: bytes
+  default: 65536
+  helm: protocol.imap.imap_resume_state_max_size
+  added: 2.4.11
+  advanced: true
+  see_also: [login.backend_resume_window]
+  description: |
+    The maximum size of the session state that a backend sends to the login
+    pod: the selected folder, the client's view of it, the saved search
+    result and the NOTIFY settings. The login pod uses this state to resume
+    the session on another backend. When the state is larger, the session
+    cannot be resumed until the state is smaller again. From `1024` to
+    `783360`.
+
 protocol.imap.imap_id_send:
   type: string
   default: name *
@@ -4695,6 +4765,21 @@ auth_service.master_session_users:
     does an OS that gives no peer credentials on a Unix socket (NetBSD,
     OpenBSD). Over TCP the internal TLS roles decide and this list is not
     read.
+
+auth_service.resume_ticket_key:
+  type: string
+  default: ""
+  added: 2.4.11
+  see_also: [login.backend_resume_window]
+  description: |
+    The key that signs the resume tickets. The auth service gives a ticket to
+    the login pod at login, and accepts the ticket again only from the same
+    login role, for the same user and session, to resume the session. When
+    the key is empty, the auth service gives no tickets and no session is
+    resumed. Resume also needs `warden_service.listen`: the auth service
+    asks the warden if the session is still live. The chart generates the
+    key into the Secret `<release>-auth-resume-key` and keeps it across
+    upgrades.
 
 warden_service.addr:
   type: string
