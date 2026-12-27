@@ -236,6 +236,7 @@ const SIDEBAR_GROUPS: DefaultTheme.SidebarItem[] = [
       { text: 'yarilo-admin', link: '/operations/yarilo_admin' },
       { text: 'Testing', link: '/operations/testing' },
       { text: 'Smoke Tests', link: '/operations/smoke' },
+      { text: 'Disk metrics', link: '/operations/disk_metrics' },
       { text: 'Security policy', link: '/operations/security' }
     ]
   },
