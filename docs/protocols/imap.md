@@ -107,7 +107,7 @@ Resume needs the key [`resume_ticket_key`](#auth_service.resume_ticket_key) on t
 
 The login pod exports `yarilo_login_sessions_resumed_total` and `yarilo_login_sessions_dropped_total` (by `reason`), both by `protocol`, and `yarilo_login_resume_seconds` (the time from the break to the session on the new backend).
 
-<!-- @settings login.backend_resume_window login.backend_user_timeout login.resume_held_commands auth_service.resume_ticket_key -->
+<!-- @settings login.session_survival.enabled login.backend_resume_window login.backend_user_timeout login.resume_held_commands auth_service.resume_ticket_key -->
 
 ---
 

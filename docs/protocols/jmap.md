@@ -95,7 +95,7 @@ invalidates a client's cached session and nothing else does.
 
 Configuration for `yarilo-jmap-login` beyond its routing.
 
-<!-- @settings jmap_login_service general.shutdown_timeout -->
+<!-- @settings jmap_login_service jmap_login_service.session_survival.enabled general.shutdown_timeout -->
 
 ### Behind a proxy
 
