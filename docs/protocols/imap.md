@@ -87,7 +87,7 @@ Commands that were in progress when the connection broke:
 
 Commands that the client sends during the resume wait in the login pod, at most [`resume_held_commands`](#login.resume_held_commands). The login pod tries the backend at the pace of [`readiness_touch_interval`](/installation/deployment#backend_register.readiness_touch_interval) until [`backend_resume_window`](#login.backend_resume_window) ends. [`backend_user_timeout`](#login.backend_user_timeout) sets how fast the login pod finds a backend that stopped without closing its connections.
 
-When the director removes a backend, the login pod moves each session off that backend. A session moves when no command other than `IDLE` is in progress. If a command is in progress, the session waits for its reply for at most [`backend_leave_wait`](#login.backend_leave_wait) from the removal. After this time, the login pod closes the connection to the backend and resumes the session as after a break. The commands in progress are sent again or get `NO [UNAVAILABLE]`, as in the list above.
+When the director removes a backend, the login pod moves each session off that backend. A session moves when no command other than `IDLE` is in progress. If a command is in progress, the session waits for its reply for at most [`backend_leave_wait`](#login.backend_leave_wait) from the removal. After this time, the login pod closes the connection to the backend and resumes the session as after a break. The commands in progress are sent again or get `NO [UNAVAILABLE]`, as in the list above. The login pod counts these connections in `yarilo_login_leave_wait_closed_total`, by `protocol`.
 
 A session that is not resumed gets `* BYE [UNAVAILABLE]` and the client must log in again. This occurs when:
 
