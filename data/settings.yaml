@@ -246,10 +246,10 @@ login.transient_relogin_cap:
     the connection open for another login. This many such answers close the
     connection. Independent of `auth_max_attempts`. `0` closes on the first.
 
-login.session_survival.enabled:
+protocol.imap.session_survival.enabled:
   type: boolean
   default: true
-  helm: login.session_survival.enabled
+  helm: protocol.imap.session_survival.enabled
   added: 2.4.11
   see_also: [login.backend_resume_window, auth_service.resume_ticket_key, login.backend_user_timeout]
   description: |
@@ -257,10 +257,10 @@ login.session_survival.enabled:
     `false`, a session ends when its backend stops, as before session
     survival. The login pod does not ask the backend for snapshots,
     `yarilo-auth` gives no resume tickets, and a `backend-removed` kick
-    closes the session. `backend_resume_window` has no effect, and Yarilo
-    does not do its load checks. When the value is `true`, a window of `0`
-    turns off only that part. `backend_user_timeout` is not part of this
-    switch.
+    closes the session. `login.backend_resume_window` has no effect, and
+    Yarilo does not do its load checks. When the value is `true`, a window
+    of `0` turns off only that part. `login.backend_user_timeout` is not
+    part of this switch.
 
 login.backend_resume_window:
   type: integer
@@ -3019,10 +3019,10 @@ jmap_login_service.backend_idle_conns:
     How many unused connections to each backend pod are kept for later
     requests. Must be above `0`.
 
-jmap_login_service.session_survival.enabled:
+protocol.jmap.session_survival.enabled:
   type: boolean
   default: true
-  helm: components.jmapLogin.session_survival.enabled
+  helm: protocol.jmap.session_survival.enabled
   added: 2.4.11
   see_also: [jmap_login_service.backend_retry_window, jmap_login_service.push_reconnect_window, jmap_login_service.backend_user_timeout]
   description: |
@@ -3030,10 +3030,11 @@ jmap_login_service.session_survival.enabled:
     off. When the value is `false`, jmap-login sends each request to the
     backend one time, without `Expect: 100-continue`. A push stream
     (EventSource or WebSocket) closes when its backend goes away.
-    `backend_retry_window` and `push_reconnect_window` have no effect, and
-    Yarilo does not do their load checks. When the value is `true`, a window
-    of `0` turns off only that part. `backend_user_timeout` is not part of
-    this switch.
+    `jmap_login_service.backend_retry_window` and
+    `jmap_login_service.push_reconnect_window` have no effect, and Yarilo
+    does not do their load checks. When the value is `true`, a window of `0`
+    turns off only that part. `jmap_login_service.backend_user_timeout` is
+    not part of this switch.
 
 jmap_login_service.backend_retry_window:
   type: integer
