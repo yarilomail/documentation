@@ -283,6 +283,27 @@ login.backend_resume_window:
     `backend_user_timeout`. Yarilo does not start when one of these checks
     fails.
 
+login.backend_leave_wait:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: login.backend_leave_wait
+  added: 2.4.11
+  advanced: true
+  see_also: [login.backend_resume_window, protocol.imap.session_survival.enabled]
+  description: |
+    The maximum time, from the removal, that an IMAP session waits to move
+    off a backend that the director removed. The session moves when no
+    command other than `IDLE` is in progress. After this time, the login pod
+    closes the connection to the backend and resumes the session as after a
+    break. This limit is necessary when a backend stops and its connections
+    do not close. `0` sets no limit: the session waits until the connection
+    breaks.
+
+    The value must be less than `backend_resume_window`. Yarilo does not
+    start when this check fails. When `protocol.imap.session_survival.enabled`
+    is `false`, Yarilo does not read this value.
+
 login.backend_user_timeout:
   type: integer
   unit: seconds

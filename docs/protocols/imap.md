@@ -87,6 +87,8 @@ Commands that were in progress when the connection broke:
 
 Commands that the client sends during the resume wait in the login pod, at most [`resume_held_commands`](#login.resume_held_commands). The login pod tries the backend at the pace of [`readiness_touch_interval`](/installation/deployment#backend_register.readiness_touch_interval) until [`backend_resume_window`](#login.backend_resume_window) ends. [`backend_user_timeout`](#login.backend_user_timeout) sets how fast the login pod finds a backend that stopped without closing its connections.
 
+When the director removes a backend, the login pod moves each session off that backend. A session moves when no command other than `IDLE` is in progress. If a command is in progress, the session waits for its reply for at most [`backend_leave_wait`](#login.backend_leave_wait) from the removal. After this time, the login pod closes the connection to the backend and resumes the session as after a break. The commands in progress are sent again or get `NO [UNAVAILABLE]`, as in the list above. The login pod counts these connections in `yarilo_login_leave_wait_closed_total`, by `protocol`.
+
 A session that is not resumed gets `* BYE [UNAVAILABLE]` and the client must log in again. This occurs when:
 
 | Reason (`reason` label) | Cause |
@@ -105,9 +107,12 @@ A session that the client ends with `LOGOUT`, or that an administrator kicks, is
 
 Resume needs the key [`resume_ticket_key`](#auth_service.resume_ticket_key) on the auth service. The Helm chart generates it. An install without the chart (a single host, the FreeBSD port) must set the key itself, for example from `openssl rand -base64 36`. Without the key, the auth service writes a warning at start, the login pod asks the backend for no session state, and a backend restart closes the IMAP sessions, as in releases before 2.4.11. These sessions are not counted in `yarilo_login_sessions_dropped_total`.
 
-The login pod exports `yarilo_login_sessions_resumed_total` and `yarilo_login_sessions_dropped_total` (by `reason`), both by `protocol`, and `yarilo_login_resume_seconds` (the time from the break to the session on the new backend).
+The login pod exports `yarilo_login_sessions_resumed_total` and `yarilo_login_sessions_dropped_total` (by `reason`), both by `protocol`, and `yarilo_login_resume_seconds` (the time from the break to the session on the new backend). Two more counters, both by `protocol` and `reason`, show the sessions that leave no other trace of a resume:
 
-<!-- @settings protocol.imap.session_survival.enabled login.backend_resume_window login.backend_user_timeout login.resume_held_commands auth_service.resume_ticket_key -->
+- `yarilo_login_sessions_unresumable_total`: sessions that started outside resume although resume is on. `no_ticket`: the auth answer had no resume ticket. `no_mux`: the connection to the backend is not multiplexed.
+- `yarilo_login_resume_skipped_total`: broken backend connections of a resumable session that the login pod did not try to resume. `ended`: the client is gone. `kicked`: the session was closed on purpose. `bye`: the backend sent `BYE`. `logout`: a `LOGOUT` was in progress.
+
+<!-- @settings protocol.imap.session_survival.enabled login.backend_resume_window login.backend_leave_wait login.backend_user_timeout login.resume_held_commands auth_service.resume_ticket_key -->
 
 ---
 
