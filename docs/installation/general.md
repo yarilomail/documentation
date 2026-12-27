@@ -296,7 +296,7 @@ Read by the IMAP, POP3, Submission and ManageSieve login proxies.
 
 The time limits of a login proxy towards the client, the backend, the director and the warden, and the read of the preamble on the backend.
 
-<!-- @settings login.client_gone_grace login.director_lookup_timeout login.director_reconnect_backoff_min login.director_reconnect_backoff_max login.kick_reconnect_delay_ms login.preamble_read_timeout login.backend_reroutes login.compress_guard_refresh_ms login.compress_quiet_ms -->
+<!-- @settings login.client_gone_grace login.director_lookup_timeout login.director_reconnect_backoff_min login.director_reconnect_backoff_max login.kick_reconnect_delay_ms login.preamble_read_timeout login.backend_reroutes login.compress_guard_refresh_ms login.compress_quiet_ms login.compress_memory_share -->
 
 ## Startup waits
 

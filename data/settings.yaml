@@ -420,6 +420,18 @@ login.compress_guard_refresh_ms:
     How often the COMPRESS memory guard of the IMAP login proxy reads the
     memory of its process. Must be greater than `0`.
 
+login.compress_memory_share:
+  type: number
+  default: 0.8
+  helm: login.compress_memory_share
+  added: 2.4.11
+  advanced: true
+  see_also: [protocol.imap.compress_memory_guard]
+  description: |
+    The share of the memory limit of the IMAP login proxy above which the
+    COMPRESS memory guard answers `COMPRESS` with `NO [LIMIT]`. Must be
+    more than `0` and not more than `1`.
+
 login.compress_quiet_ms:
   type: integer
   unit: milliseconds
@@ -524,6 +536,20 @@ auth_client.auth_client_request_timeout:
     How long a process waits for yarilo-auth to answer a login (AUTH) or another
     request, a wait for a reconnect included. The answer may carry the failure
     delay and the penalty.
+
+auth_client.auth_client_master_lookup_timeout:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: components.auth.client.auth_client_master_lookup_timeout
+  added: 2.4.11
+  advanced: true
+  see_also: [login.preamble_read_timeout]
+  description: |
+    The maximum time of the userdb lookup that a backend makes when it takes
+    a session from a login proxy. When the lookup takes longer, the backend
+    refuses the session, and the client can log in again. Must be greater
+    than `0`.
 
 auth_client.auth_client_dial_timeout:
   type: integer
