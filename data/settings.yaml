@@ -300,6 +300,139 @@ login.resume_held_commands:
     for a resume. The login pod keeps these commands and sends them to the
     new backend. One more command ends the session. Must be greater than `0`.
 
+login.pre_auth_timeout:
+  type: integer
+  unit: seconds
+  default: 60
+  helm: login.pre_auth_timeout
+  added: 2.4.11
+  advanced: true
+  description: |
+    The maximum time that a connection to a login proxy can take to
+    authenticate. After this time the connection closes. Must be greater
+    than `0`.
+
+login.auth_handshake_poll_ms:
+  type: integer
+  unit: milliseconds
+  default: 200
+  helm: login.auth_handshake_poll_ms
+  added: 2.4.11
+  advanced: true
+  see_also: [login.login_greeting_timeout]
+  description: |
+    How often a new connection that waits for the auth service asks again.
+    Must be greater than `0`.
+
+login.client_gone_grace:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: login.client_gone_grace
+  added: 2.4.11
+  advanced: true
+  description: |
+    After the client closes its connection, the time that the proxy still
+    sends the client the data of the backend's reply in progress. Then the
+    proxy closes the connection to the backend. Must be greater than `0`.
+
+login.director_lookup_timeout:
+  type: integer
+  unit: seconds
+  default: 10
+  helm: login.director_lookup_timeout
+  added: 2.4.11
+  advanced: true
+  description: |
+    The maximum time of one LOOKUP to the director on the connection that
+    the login proxy keeps open. After this time the proxy asks on a new
+    connection. Must be greater than `0`.
+
+login.director_reconnect_backoff_min:
+  type: integer
+  unit: seconds
+  default: 2
+  helm: login.director_reconnect_backoff_min
+  added: 2.4.11
+  advanced: true
+  see_also: [login.director_reconnect_backoff_max]
+  description: |
+    The first wait before the login proxy connects again to the director
+    after that connection closed. Each next wait is two times longer, up to
+    `director_reconnect_backoff_max`. Must be greater than `0` and not more
+    than `director_reconnect_backoff_max`.
+
+login.director_reconnect_backoff_max:
+  type: integer
+  unit: seconds
+  default: 60
+  helm: login.director_reconnect_backoff_max
+  added: 2.4.11
+  advanced: true
+  see_also: [login.director_reconnect_backoff_min]
+  description: |
+    The longest wait between two connections of the login proxy to the
+    director. Must be greater than `0`.
+
+login.kick_reconnect_delay_ms:
+  type: integer
+  unit: milliseconds
+  default: 1000
+  helm: login.kick_reconnect_delay_ms
+  added: 2.4.11
+  advanced: true
+  description: |
+    The wait before the login proxy subscribes again to the warden's kick
+    events after that connection closed. Must be greater than `0`.
+
+login.preamble_read_timeout:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: login.preamble_read_timeout
+  added: 2.4.11
+  advanced: true
+  description: |
+    The maximum time that a backend waits for the session preamble that the
+    login proxy sends first on a new connection. Read by the IMAP, POP3, LMTP,
+    Submission and ManageSieve backends. Must be greater than `0`.
+
+login.backend_reroutes:
+  type: integer
+  default: 1
+  helm: login.backend_reroutes
+  added: 2.4.11
+  advanced: true
+  description: |
+    How many times the login proxy sends a new session to another backend
+    after the first backend refuses it fast. `0` sends it to no other
+    backend.
+
+login.compress_guard_refresh_ms:
+  type: integer
+  unit: milliseconds
+  default: 1000
+  helm: login.compress_guard_refresh_ms
+  added: 2.4.11
+  advanced: true
+  see_also: [protocol.imap.compress_memory_guard]
+  description: |
+    How often the COMPRESS memory guard of the IMAP login proxy reads the
+    memory of its process. Must be greater than `0`.
+
+login.compress_quiet_ms:
+  type: integer
+  unit: milliseconds
+  default: 20
+  helm: login.compress_quiet_ms
+  added: 2.4.11
+  advanced: true
+  see_also: [protocol.imap.compress_deflate]
+  description: |
+    When the backend sends nothing for this time, the IMAP login proxy
+    removes the compression dictionary of the reply. A session in `IDLE` then
+    keeps no compression memory. Must be greater than `0`.
+
 auth_service.auth_startup_wait:
   type: integer
   unit: seconds
@@ -2576,6 +2709,28 @@ protocol.lmtp.login_greeting:
   description: |
     Text appended to the `220` banner.
 
+protocol.lmtp.userdb_lookup_timeout:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: protocol.lmtp.userdb_lookup_timeout
+  added: 2.4.11
+  advanced: true
+  description: |
+    The maximum time of the userdb lookup of one recipient. Must be greater
+    than `0`.
+
+protocol.lmtp.rate_counter_timeout:
+  type: integer
+  unit: seconds
+  default: 2
+  helm: protocol.lmtp.rate_counter_timeout
+  added: 2.4.11
+  advanced: true
+  description: |
+    The maximum time of one call to the counter of the delivery rate limit.
+    Must be greater than `0`.
+
 protocol.lmtp.lmtp_add_received_header:
   type: boolean
   default: true
@@ -3061,6 +3216,29 @@ protocol.submission.recipient_delimiter:
     Subaddress separator: `user+tag@domain` → `user@domain`. Empty disables
     it.
 
+protocol.submission.client_idle_timeout:
+  type: integer
+  unit: seconds
+  default: 300
+  helm: protocol.submission.client_idle_timeout
+  added: 2.4.11
+  advanced: true
+  description: |
+    The maximum time that a session can stay silent between two commands.
+    After this time the session closes, and the relay transaction that it
+    holds closes with it. Must be greater than `0`.
+
+protocol.submission.write_timeout:
+  type: integer
+  unit: seconds
+  default: 300
+  helm: protocol.submission.write_timeout
+  added: 2.4.11
+  advanced: true
+  description: |
+    The maximum time of one write of a reply to the client. Must be greater
+    than `0`.
+
 protocol.submission.submission_client_workarounds:
   type: list
   default: []
@@ -3209,6 +3387,18 @@ protocol.imap.imap_resume_state_max_size:
     the session on another backend. When the state is larger, the session
     cannot be resumed until the state is smaller again. From `1024` to
     `783360`.
+
+protocol.imap.shared_acl_lookup_timeout:
+  type: integer
+  unit: seconds
+  default: 10
+  helm: protocol.imap.shared_acl_lookup_timeout
+  added: 2.4.11
+  advanced: true
+  description: |
+    The maximum time of the search for the users who shared folders with
+    the user, when a client lists the shared namespace. Must be greater than
+    `0`.
 
 protocol.imap.imap_id_send:
   type: string
@@ -4487,6 +4677,54 @@ components.director.api.allowed_nets:
   default: []
   description: |
     Allowed client CIDRs. Empty allows every address.
+
+auth_service.sasl_exchange_ttl:
+  type: integer
+  unit: seconds
+  default: 30
+  helm: components.auth.sasl_exchange_ttl
+  added: 2.4.11
+  advanced: true
+  description: |
+    The maximum time that the auth service keeps a SASL exchange of more
+    than one step while it waits for the next step. Must be greater than
+    `0`.
+
+auth_service.startup_retry_delay_ms:
+  type: integer
+  unit: milliseconds
+  default: 1000
+  helm: components.auth.startup_retry_delay_ms
+  added: 2.4.11
+  advanced: true
+  see_also: [auth_service.dial_check_timeout, general.startup_dial_retries]
+  description: |
+    At start, the wait between two checks of the token store's Redis. Must
+    be greater than `0`.
+
+auth_service.dial_check_timeout:
+  type: integer
+  unit: seconds
+  default: 5
+  helm: components.auth.dial_check_timeout
+  added: 2.4.11
+  advanced: true
+  see_also: [auth_service.startup_retry_delay_ms]
+  description: |
+    At start, the maximum time of one check of the token store's Redis.
+    Must be greater than `0`.
+
+auth_service.max_concurrent_requests:
+  type: integer
+  default: 256
+  helm: components.auth.max_concurrent_requests
+  added: 2.4.11
+  advanced: true
+  description: |
+    The number of requests that one connection to the auth service can have
+    in progress at the same time. When a connection has more, the auth
+    service reads its next request only after one request is complete. Must
+    be greater than `0`.
 
 auth_service.listen:
   type: string

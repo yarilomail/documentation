@@ -266,7 +266,7 @@ up to `login_greeting_timeout`, then gets the protocol's "unavailable" reply
 and is closed. Clients already greeted get a temporary failure on login, as
 before.
 
-<!-- @settings login.login_greeting_timeout -->
+<!-- @settings login.login_greeting_timeout login.auth_handshake_poll_ms login.pre_auth_timeout -->
 
 The proxy notices a restarted or crashed `yarilo-auth` at once. A node that
 disappears without closing its connections, after a power or network loss, is
@@ -292,13 +292,19 @@ Read by the IMAP, POP3, Submission and ManageSieve login proxies.
 
 <!-- @settings login.transient_retries login.transient_retry_backoff_ms login.transient_relogin_cap -->
 
+## `login` bounds and paces
+
+The time limits of a login proxy towards the client, the backend, the director and the warden, and the read of the preamble on the backend.
+
+<!-- @settings login.client_gone_grace login.director_lookup_timeout login.director_reconnect_backoff_min login.director_reconnect_backoff_max login.kick_reconnect_delay_ms login.preamble_read_timeout login.backend_reroutes login.compress_guard_refresh_ms login.compress_quiet_ms -->
+
 ## Startup waits
 
 A process that starts while a dependency rolls waits for it instead of exiting into a restart loop. The wait applies at startup only; requests do not use it.
 
 The connection to yarilo-locks has one more limit: after the startup wait ends, the last connection can take up to `locks_client_dial_timeout`.
 
-<!-- @settings auth_service.auth_startup_wait locks_client.locks_client_startup_wait locks_client.locks_client_dial_timeout -->
+<!-- @settings auth_service.auth_startup_wait locks_client.locks_client_startup_wait locks_client.locks_client_dial_timeout auth_service.startup_retry_delay_ms auth_service.dial_check_timeout -->
 
 ## Connections to yarilo-auth
 
