@@ -51,7 +51,7 @@ The value of `op` is one of these operations:
 
 ### Message body reads
 
-The time of `body_read` starts when the driver opens the message. It includes the time in each read of the body. It does not include the time that the client connection uses between two reads.
+The time of `body_read` starts when the driver opens the message. It includes the time in each read of the body, from the start of the body or from a position in it. It does not include the time that the client connection uses between two reads.
 
 The component records one `body_read` when the message body closes. The bytes are the bytes that the reader got from the body.
 
