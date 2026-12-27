@@ -257,6 +257,14 @@ login:
   login_proxy_timeout: 30
 ```
 
+If the director removes a backend while a login waits for the greeting of
+that backend, the login proxy does not wait for `login_proxy_timeout`. It
+asks the director for a backend again and logs in on the next backend. It
+does this at most [`backend_reroutes`](#login.backend_reroutes) times, in
+the same `login_proxy_timeout` from the start of the login. The login proxy
+counts these logins in `yarilo_login_handshakes_backend_removed_total`, by
+`protocol`.
+
 ## Waiting for the auth service
 
 A login proxy greets a client with the mechanisms the auth service announces,
