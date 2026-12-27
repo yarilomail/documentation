@@ -87,6 +87,8 @@ Commands that were in progress when the connection broke:
 
 Commands that the client sends during the resume wait in the login pod, at most [`resume_held_commands`](#login.resume_held_commands). The login pod tries the backend at the pace of [`readiness_touch_interval`](/installation/deployment#backend_register.readiness_touch_interval) until [`backend_resume_window`](#login.backend_resume_window) ends. [`backend_user_timeout`](#login.backend_user_timeout) sets how fast the login pod finds a backend that stopped without closing its connections.
 
+When the director removes a backend, the login pod moves each session off that backend. A session moves when no command other than `IDLE` is in progress. If a command is in progress, the session waits for its reply for at most [`backend_leave_wait`](#login.backend_leave_wait) from the removal. After this time, the login pod closes the connection to the backend and resumes the session as after a break. The commands in progress are sent again or get `NO [UNAVAILABLE]`, as in the list above.
+
 A session that is not resumed gets `* BYE [UNAVAILABLE]` and the client must log in again. This occurs when:
 
 | Reason (`reason` label) | Cause |
@@ -107,7 +109,7 @@ Resume needs the key [`resume_ticket_key`](#auth_service.resume_ticket_key) on t
 
 The login pod exports `yarilo_login_sessions_resumed_total` and `yarilo_login_sessions_dropped_total` (by `reason`), both by `protocol`, and `yarilo_login_resume_seconds` (the time from the break to the session on the new backend).
 
-<!-- @settings protocol.imap.session_survival.enabled login.backend_resume_window login.backend_user_timeout login.resume_held_commands auth_service.resume_ticket_key -->
+<!-- @settings protocol.imap.session_survival.enabled login.backend_resume_window login.backend_leave_wait login.backend_user_timeout login.resume_held_commands auth_service.resume_ticket_key -->
 
 ---
 
