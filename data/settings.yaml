@@ -3607,8 +3607,9 @@ protocol.pop3.pop3_no_flag_updates:
   default: false
   helm: protocol.pop3.pop3_no_flag_updates
   description: |
-    `false` sets `\Seen` on retrieved messages at QUIT. `true` changes no
-    flags on retrieval.
+    `false` sets `\Seen` on retrieved messages at QUIT. A session that
+    ends without QUIT also sets `\Seen` on the messages it retrieved, but
+    it does not delete messages. `true` changes no flags on retrieval.
 
 protocol.pop3.pop3_reuse_xuidl:
   type: boolean
