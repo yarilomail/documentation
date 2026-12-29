@@ -258,8 +258,9 @@ protocol.imap.session_survival.enabled:
     survival. The login pod does not ask the backend for snapshots,
     `yarilo-auth` gives no resume tickets for IMAP, and a `backend-removed`
     kick closes the session. `login.backend_resume_window` has no effect on
-    the IMAP login pods. When this value and
-    `protocol.managesieve.session_survival.enabled` are both `false`, Yarilo
+    the IMAP login pods. When this value,
+    `protocol.pop3.session_survival.enabled` and
+    `protocol.managesieve.session_survival.enabled` are all `false`, Yarilo
     does not do the load checks of the window. When the value is `true`, a
     window of `0` turns off only that part. `login.backend_user_timeout` is
     not part of this switch.
@@ -278,9 +279,28 @@ protocol.managesieve.session_survival.enabled:
     the client and the backend and keeps no commands, `yarilo-auth` gives no
     resume tickets for ManageSieve, and a `backend-removed` kick closes the
     session. `login.backend_resume_window` has no effect on the ManageSieve
-    login pods. When this value and
-    `protocol.imap.session_survival.enabled` are both `false`, Yarilo does
+    login pods. When this value, `protocol.imap.session_survival.enabled`
+    and `protocol.pop3.session_survival.enabled` are all `false`, Yarilo does
     not do the load checks of the window.
+
+protocol.pop3.session_survival.enabled:
+  type: boolean
+  default: true
+  helm: protocol.pop3.session_survival.enabled
+  added: 2.4.11
+  see_also: [protocol.imap.session_survival.enabled, protocol.pop3.pop3_resume_state_max_size, login.backend_resume_window, auth_service.resume_ticket_key]
+  description: |
+    Turns POP3 session survival on or off in the login pods. See
+    [Session resume after a backend restart](/protocols/pop3#session-resume-after-a-backend-restart).
+    When the value is `false`, a POP3 session ends when its backend stops,
+    as before session survival. The login pod copies the data between the
+    client and the backend and does not ask the backend for the listing,
+    `yarilo-auth` gives no resume tickets for POP3, and a `backend-removed`
+    kick closes the session. `login.backend_resume_window` has no effect on
+    the POP3 login pods. When this value,
+    `protocol.imap.session_survival.enabled` and
+    `protocol.managesieve.session_survival.enabled` are all `false`, Yarilo
+    does not do the load checks of the window.
 
 login.backend_resume_window:
   type: integer
@@ -290,11 +310,12 @@ login.backend_resume_window:
   added: 2.4.11
   see_also: [login.backend_user_timeout, login.resume_held_commands, protocol.imap.imap_resume_state_max_size, auth_service.resume_ticket_key]
   description: |
-    The time that an IMAP or ManageSieve login pod keeps a session after its
-    connection to the backend breaks. In this time, the login pod opens the
-    session again on the backend that the director names. The client stays
-    connected and sees no break. See
-    [IMAP session resume](/protocols/imap#session-resume-after-a-backend-restart)
+    The time that an IMAP, POP3 or ManageSieve login pod keeps a session
+    after its connection to the backend breaks. In this time, the login pod
+    opens the session again on the backend that the director names. The
+    client stays connected and sees no break. See
+    [IMAP session resume](/protocols/imap#session-resume-after-a-backend-restart),
+    [POP3 session resume](/protocols/pop3#session-resume-after-a-backend-restart)
     and [ManageSieve session resume](/features/sieve#session-resume-after-a-backend-restart).
     `0` turns resume off.
 
@@ -311,21 +332,23 @@ login.backend_leave_wait:
   helm: login.backend_leave_wait
   added: 2.4.11
   advanced: true
-  see_also: [login.backend_resume_window, protocol.imap.session_survival.enabled, protocol.managesieve.session_survival.enabled]
+  see_also: [login.backend_resume_window, protocol.imap.session_survival.enabled, protocol.pop3.session_survival.enabled, protocol.managesieve.session_survival.enabled]
   description: |
-    The maximum time, from the removal, that an IMAP or ManageSieve session
-    waits to move off a backend that the director removed. An IMAP session
-    moves when no command other than `IDLE` is in progress. A ManageSieve
-    session moves when no command waits for its reply. After this time, the login pod
+    The maximum time, from the removal, that an IMAP, POP3 or ManageSieve
+    session waits to move off a backend that the director removed. An IMAP
+    session moves when no command other than `IDLE` is in progress. A POP3
+    or ManageSieve session moves when no command waits for its reply. After
+    this time, the login pod
     closes the connection to the backend and resumes the session as after a
     break. This limit is necessary when a backend stops and its connections
     do not close. `0` sets no limit: the session waits until the connection
     breaks.
 
     The value must be less than `backend_resume_window`. Yarilo does not
-    start when this check fails. When `protocol.imap.session_survival.enabled`
-    and `protocol.managesieve.session_survival.enabled` are both `false`,
-    Yarilo does not read this value.
+    start when this check fails. When `protocol.imap.session_survival.enabled`,
+    `protocol.pop3.session_survival.enabled` and
+    `protocol.managesieve.session_survival.enabled` are all `false`, Yarilo
+    does not read this value.
 
 login.backend_user_timeout:
   type: integer
@@ -3699,7 +3722,25 @@ protocol.pop3.pop3_lock_session:
   description: |
     Create a dotlock at `$HOME/yarilo-pop3-session.lock` after login, so
     another replica on the same PVC cannot serve the user at the same time.
-    Locks older than 10 minutes are stolen.
+    Locks older than 10 minutes are stolen. The lock holds the process ID and
+    the session ID. When a session is resumed on another backend, the new
+    backend takes the lock of the same session.
+
+protocol.pop3.pop3_resume_state_max_size:
+  type: integer
+  unit: bytes
+  default: 65536
+  helm: protocol.pop3.pop3_resume_state_max_size
+  added: 2.4.11
+  advanced: true
+  see_also: [protocol.pop3.session_survival.enabled, login.backend_resume_window]
+  description: |
+    The maximum size of the listing that a POP3 backend sends to the login
+    pod after the login: the UIDs of the messages in the session, and the
+    space for the deletion and read marks. The login pod uses the listing to
+    resume the session on another backend. When the listing is larger, the
+    session cannot be resumed. A listing of messages with UIDs in sequence
+    takes about 2 bits for each message. From `1024` to `783360`.
 
 protocol.jmap.jmap_base_url:
   type: string

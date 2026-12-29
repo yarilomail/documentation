@@ -71,8 +71,8 @@ Served by `yarilo-pop3`, through `yarilo-pop3-login`.
 
 | RFC | Title | State | Notes |
 |:---|:---|:---|:---|
-| [1939](https://www.rfc-editor.org/rfc/rfc1939) | POP3 | yes | with the auth service unreachable past [`login_greeting_timeout`](/installation/general#waiting-for-the-auth-service), the greeting is `-ERR [SYS/TEMP]`: §4 asks for a positive greeting, so this is a deviation |
-| [2449](https://www.rfc-editor.org/rfc/rfc2449) | Extension mechanism | yes | `CAPA` with `TOP`, `UIDL`, `USER`, `RESP-CODES`, `PIPELINING`; `EXPIRE` and `LOGIN-DELAY` are not advertised |
+| [1939](https://www.rfc-editor.org/rfc/rfc1939) | POP3 | yes | with the auth service unreachable past [`login_greeting_timeout`](/installation/general#waiting-for-the-auth-service), the greeting is `-ERR [SYS/TEMP]`: §4 asks for a positive greeting, so this is a deviation. [Session resume](/protocols/pop3#session-resume-after-a-backend-restart) keeps the listing fixed at the login (§5) and the marks of the session; the UPDATE state comes only with `QUIT` (§6) |
+| [2449](https://www.rfc-editor.org/rfc/rfc2449) | Extension mechanism | yes | `CAPA` with `TOP`, `UIDL`, `USER`, `RESP-CODES`, `PIPELINING`; `EXPIRE` and `LOGIN-DELAY` are not advertised. A session that is not resumed gets `-ERR [SYS/TEMP]` (§8.1.2); pipelined commands in progress at a resume are sent again in their order |
 | [2595](https://www.rfc-editor.org/rfc/rfc2595) | STLS | yes | on a listener with STARTTLS; while [`auth_allow_cleartext`](/architecture/services) refuses cleartext, `USER` and `SASL PLAIN LOGIN` leave `CAPA` until STLS |
 | [3206](https://www.rfc-editor.org/rfc/rfc3206) | SYS and AUTH response codes | yes | `AUTH-RESP-CODE` |
 | [5034](https://www.rfc-editor.org/rfc/rfc5034) | SASL authentication | yes | |

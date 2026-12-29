@@ -94,3 +94,38 @@ protocol:
 ```
 
 After login, the session creates `$HOME/yarilo-pop3-session.lock`. A second session for the same user on any pod that shares the filesystem will be rejected with `-ERR mailbox already in use`. The lock is released when the session ends (QUIT or disconnect). Locks older than the session idle timeout, 10 minutes, are automatically treated as stale and stolen.
+
+---
+
+## Session resume after a backend restart
+
+When a backend pod stops, `yarilo-pop3-login` keeps the client's POP3 sessions. It opens each session again on the backend that the director names, and the client stays connected. The client sees no break: the next reply comes from the new backend.
+
+After the login, the backend sends the listing of the session to the login pod: the UIDs of the messages, in message number order. The listing stays the same for the full session, as RFC 1939 §5 specifies for the TRANSACTION state: a message that arrives after the login is not in it. Before the reply to `DELE`, `RETR` and `RSET`, the backend tells the login pod the deletion or read mark that the command sets. The new backend opens the session from the listing and these marks, so the message numbers, the `UIDL` values, the deletions and `LAST` stay the same.
+
+Commands that were in progress when the connection broke are sent again to the new backend. This includes `DELE`, `RSET` and `QUIT`: the login pod keeps the mark of a command only after its reply, so the new backend sets the mark one time. A `QUIT` deletes the marked messages by UID. A message that is already gone counts as deleted.
+
+A `RETR` or `TOP` that broke in the middle of the message continues on the new backend. The client gets the remaining bytes of the same reply. If the message is not in the folder on the new backend, the session ends.
+
+A message that another session removed keeps its number in the listing. `RETR` of it gets `-ERR unable to fetch message`, as on the old backend. `LIST` and `STAT` show its size as 0.
+
+Commands that the client sends during the resume wait in the login pod, at most [`resume_held_commands`](/protocols/imap#login.resume_held_commands). The resume uses the same settings as the IMAP resume: [`backend_resume_window`](/protocols/imap#login.backend_resume_window), [`backend_leave_wait`](/protocols/imap#login.backend_leave_wait) and [`backend_user_timeout`](/protocols/imap#login.backend_user_timeout). When the director removes a backend, a session moves at the end of the reply in progress.
+
+With [`pop3_lock_session`](#protocol.pop3.pop3_lock_session), the lock file holds the session ID. The new backend takes the lock of the same session. A lock of another session stops the resume.
+
+A session that is not resumed gets `-ERR [SYS/TEMP] Server unavailable, try again later.`, and the login pod closes the connection. If the connection broke in the middle of a reply, the login pod only closes the connection: a line in a reply would corrupt it. The `reason` label of `yarilo_login_sessions_dropped_total{protocol="pop3"}` (or `pop3s`) gives the cause:
+
+| Reason (`reason` label) | Cause |
+|:---|:---|
+| `not_resumable` | the backend is from an older release, or the listing is larger than [`pop3_resume_state_max_size`](#protocol.pop3.pop3_resume_state_max_size) |
+| `mid_line` | the connection broke in the middle of a reply other than `RETR` or `TOP` |
+| `held_full` | the client sent more commands than `resume_held_commands` during the resume |
+| `window` | no backend took the session before `backend_resume_window` ended |
+| `credential` | the auth service refused the resume: the user is unknown or disabled, the login is not permitted from the client's network, or the session is no longer live |
+| `lock` | another session holds the `pop3_lock_session` lock |
+| `refused` | the new backend refused the session: the folder's UIDVALIDITY changed, or the message of a broken `RETR` or `TOP` is gone |
+
+A session is not resumed after the client's `QUIT` has its reply, or when an administrator kicks it. Set `protocol.pop3.session_survival.enabled` to `false` to turn POP3 resume off: the auth service then issues no resume ticket for POP3, and a backend restart closes the POP3 sessions, as in releases before 2.4.11. The resume ticket needs [`resume_ticket_key`](/protocols/imap#auth_service.resume_ticket_key), as for IMAP.
+
+<!-- @settings protocol.pop3.session_survival.enabled -->
+
