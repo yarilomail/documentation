@@ -5090,6 +5090,69 @@ fts.fts_index_lock_wait:
     How long an indexing pass queues for a user's full-text index before it is
     reported busy and left to the background retry. Load refuses `0`.
 
+fts.fts_search_poll_interval_ms:
+  type: integer
+  unit: milliseconds
+  default: 250
+  helm: fts.fts_search_poll_interval_ms
+  added: 2.4.11
+  see_also: [fts.fts_search_stall_timeout_ms]
+  description: |
+    How often a search that waits for the index reads the status of the
+    index. Load refuses `0` and a value that is not below
+    `fts_search_stall_timeout_ms`.
+
+fts.fts_search_stall_timeout_ms:
+  type: integer
+  unit: milliseconds
+  default: 2000
+  helm: fts.fts_search_stall_timeout_ms
+  added: 2.4.11
+  see_also: [fts.fts_search_poll_interval_ms]
+  description: |
+    How long the index can stay at the same message after the index pass of
+    the folder has started. At the end of this time, the search stops waiting
+    and answers as when the index cannot answer (`fts_search_read_fallback`).
+    The time that a pass waits in the
+    queue, or waits to try a busy folder again, does not count. Load refuses a
+    value that is not below `fts_search_timeout` × 1000.
+
+fts.fts_index_busy_retries:
+  type: integer
+  default: 6
+  helm: fts.fts_index_busy_retries
+  added: 2.4.11
+  see_also: [fts.fts_index_busy_retry_delay_ms, fts.fts_index_busy_retry_max_delay]
+  description: |
+    The maximum number of attempts of an index pass that finds its folder
+    locked by a session that writes to it, the first attempt included. After
+    the last busy attempt, `yarilo-fts` drops the pass and adds 1 to
+    `fts_index_dropped_total`. Load refuses `0`.
+
+fts.fts_index_busy_retry_delay_ms:
+  type: integer
+  unit: milliseconds
+  default: 500
+  helm: fts.fts_index_busy_retry_delay_ms
+  added: 2.4.11
+  see_also: [fts.fts_index_busy_retries, fts.fts_index_busy_retry_max_delay]
+  description: |
+    The wait before the second attempt of a pass that found its folder busy.
+    Each subsequent wait is two times the wait before it, up to
+    `fts_index_busy_retry_max_delay`. Load refuses `0` and a value above
+    `fts_index_busy_retry_max_delay` × 1000.
+
+fts.fts_index_busy_retry_max_delay:
+  type: integer
+  unit: seconds
+  default: 30
+  helm: fts.fts_index_busy_retry_max_delay
+  added: 2.4.11
+  see_also: [fts.fts_index_busy_retries, fts.fts_index_busy_retry_delay_ms]
+  description: |
+    The longest wait between two attempts of a pass that found its folder
+    busy. Load refuses `0`.
+
 fts.fts_dial_timeout:
   type: integer
   unit: seconds

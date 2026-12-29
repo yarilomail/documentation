@@ -16,11 +16,16 @@ Messages are indexed when they arrive. With `fts_autoindex` on, LMTP delivery an
 A search runs in these steps:
 
 - Text criteria are looked up in the index. Flags, dates, sizes and other criteria are evaluated from the mail index, and the two results are intersected.
-- When messages are not indexed yet and `fts_search_add_missing` allows it, they are queued first and the search waits for them, up to `fts_search_timeout`. If the index makes no progress for about two seconds, the search stops waiting.
+- When messages are not indexed yet and `fts_search_add_missing` allows it, they are queued first and the search waits for them, up to `fts_search_timeout`. The search reads the status of the index each `fts_search_poll_interval_ms`:
+  - While the pass of the folder waits for a worker, or waits to try a busy folder again, the search continues to wait.
+  - When the pass has started and the index stays at the same message for `fts_search_stall_timeout_ms`, the search stops waiting.
+  - When the folder has no pass, the search queues it again one time. It queues it again only after the index has moved.
 - When the index cannot answer, IMAP falls back to reading the messages (`fts_search_read_fallback`, on by default). JMAP falls back the same way for a filter of header conditions only, reading headers; with `text` or `body` a lagging index or an unreachable service answers `serverUnavailable`, and a lookup the service refuses `serverFail`. See [JMAP](/protocols/jmap).
 - With `fts_search_strict`, candidate messages are read again and checked against the RFC substring rule.
 
 A message that cannot be read or parsed is skipped, and indexing carries on with the next one. The skip is logged at `WARN` with the folder and the UID, counted in `fts_index_skipped_total{reason}`, and the folder is marked for repair.
+
+<!-- @settings fts.fts_search_poll_interval_ms fts.fts_search_stall_timeout_ms -->
 
 ## Configuration
 
@@ -50,12 +55,17 @@ fts:
   fts_header_includes: []
   fts_header_excludes: []
   fts_commit_limit: 500             # batch size, any engine
+  fts_index_busy_retries: 6         # attempts of a pass that finds its folder busy
+  fts_index_busy_retry_delay_ms: 500  # first wait, doubled at each attempt
+  fts_index_busy_retry_max_delay: 30  # seconds, the longest wait
 
   ## Search behaviour.
   fts_search_add_missing: body-search-only
   fts_search_read_fallback: true    # read the messages (JMAP: headers only) when the index cannot answer
   fts_search_timeout: 30            # seconds - an integer; "30s" fails to load
   fts_search_first_index_grace: 10  # seconds to wait for a mailbox with nothing indexed yet
+  fts_search_poll_interval_ms: 250  # how often a waiting search reads the index status
+  fts_search_stall_timeout_ms: 2000 # a started pass that does not move for this long ends the wait
   fts_search_strict: false          # RFC substring verification of candidates
   fts_search: true                  # false = SEARCH-only degrade, indexing keeps running
 
@@ -205,10 +215,14 @@ lock, so nothing was relying on the wider scope.
 
 A pass that still loses its lock - genuine contention between two full-text
 writers - is requeued with a bounded backoff rather than dropped, and counted
-in `fts_index_deferred_total`. A pass abandoned after exhausting its retries
+in `fts_index_deferred_total`. The first wait is `fts_index_busy_retry_delay_ms`,
+doubled at each attempt up to `fts_index_busy_retry_max_delay`, for at most
+`fts_index_busy_retries` attempts. A pass abandoned after exhausting its retries
 increments `fts_index_dropped_total`, which is expected to stay at zero: every
 increment is mail that is not in the index and will not be until something else
 queues that mailbox.
+
+<!-- @settings fts.fts_index_busy_retries fts.fts_index_busy_retry_delay_ms fts.fts_index_busy_retry_max_delay -->
 
 ### Telemetry
 
