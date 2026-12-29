@@ -25,6 +25,8 @@ A search runs in these steps:
 
 A message that cannot be read or parsed is skipped, and indexing carries on with the next one. The skip is logged at `WARN` with the folder and the UID, counted in `fts_index_skipped_total{reason}`, and the folder is marked for repair.
 
+<!-- @settings fts.fts_search_poll_interval_ms fts.fts_search_stall_timeout_ms -->
+
 ## Configuration
 
 Set the options under `fts:`:
@@ -213,10 +215,14 @@ lock, so nothing was relying on the wider scope.
 
 A pass that still loses its lock - genuine contention between two full-text
 writers - is requeued with a bounded backoff rather than dropped, and counted
-in `fts_index_deferred_total`. A pass abandoned after exhausting its retries
+in `fts_index_deferred_total`. The first wait is `fts_index_busy_retry_delay_ms`,
+doubled at each attempt up to `fts_index_busy_retry_max_delay`, for at most
+`fts_index_busy_retries` attempts. A pass abandoned after exhausting its retries
 increments `fts_index_dropped_total`, which is expected to stay at zero: every
 increment is mail that is not in the index and will not be until something else
 queues that mailbox.
+
+<!-- @settings fts.fts_index_busy_retries fts.fts_index_busy_retry_delay_ms fts.fts_index_busy_retry_max_delay -->
 
 ### Telemetry
 
