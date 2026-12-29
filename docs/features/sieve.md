@@ -50,6 +50,8 @@ Settings live under `sieve:` and keep the `sieve_` prefix there, matching the co
 
 A script body over `sieve_max_script_size` gets `NO (QUOTA/MAXSIZE)` before it is read, closing the connection the same way.
 
+A command ends at its line end, also when its last argument is a literal (RFC 5804 §4). After the literal, the client must send CRLF. The server reads it and then answers the command.
+
 ### Script limits
 
 Three limits apply to a stored script, judged in this order:
@@ -75,6 +77,8 @@ The reply is `OK "Putscript would succeed."` or the same `NO (QUOTA/...)` that `
 :::
 
 `RENAMESCRIPT` onto a name the user already has gets `NO (ALREADYEXISTS)` and changes neither script; the check runs under the same lock as the rename, so a concurrent session cannot slip a script in between.
+
+Two sessions of one user change the scripts one at a time. A `PUTSCRIPT`, `SETACTIVE`, `DELETESCRIPT` or `RENAMESCRIPT` waits up to [`sieve_scripts_lock_wait`](/storage/index#sieve.sieve_scripts_lock_wait) for the write of the other session. If the wait ends first, the command gets `NO (TRYLATER)` and changes nothing. The client can send the command again.
 
 A script name is 1 to 256 characters of valid UTF-8 without control characters, `/`, `\`, U+00FF, U+2028 or U+2029, and is neither `.` nor `..`. Any command naming a script otherwise gets `NO "Invalid script name."`.
 

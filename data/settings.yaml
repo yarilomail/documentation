@@ -2207,6 +2207,22 @@ sieve.sieve_scripts_lock_ttl:
     Lease of a user's Sieve scripts lock, taken by every write to the scripts and
     the active-script pointer. A held lock renews at a third of its lease. Load refuses `0`.
 
+sieve.sieve_scripts_lock_wait:
+  type: integer
+  unit: seconds
+  default: 3
+  helm: sieve.sieve_scripts_lock_wait
+  added: 2.4.11
+  see_also: [sieve.sieve_scripts_lock_ttl]
+  description: |
+    How long a Sieve write waits for a lock that another session of the user
+    holds. The same wait is used for the scripts, index, vacation, duplicate and
+    send-rate locks. `0` does not wait. Load refuses a value that is not below
+    `sieve_scripts_lock_ttl`.
+
+    A ManageSieve write that does not get the lock in this time gets
+    `NO (TRYLATER)`. The client can send the command again.
+
 director_service.listen:
   type: string
   default: "127.0.0.1:9102"
