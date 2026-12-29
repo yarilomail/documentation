@@ -3759,6 +3759,29 @@ protocol.pop3.pop3_resume_state_max_size:
     session cannot be resumed. A listing of messages with UIDs in sequence
     takes about 2 bits for each message. From `1024` to `783360`.
 
+protocol.pop3.pop3_idle_timeout:
+  type: integer
+  unit: seconds
+  default: 600
+  helm: protocol.pop3.pop3_idle_timeout
+  added: 2.4.11
+  see_also: [protocol.pop3.pop3_lock_session]
+  description: |
+    How long a POP3 session waits for the client's next command. When the time
+    ends, the backend ends the session. A session lock (`pop3_lock_session`)
+    that is older than this value is stale, and a new session takes it. Load
+    refuses a value below `600`: RFC 1939 §3 sets the autologout timer to at
+    least 10 minutes.
+
+protocol.pop3.pop3_max_bad_commands:
+  type: integer
+  default: 20
+  helm: protocol.pop3.pop3_max_bad_commands
+  added: 2.4.11
+  description: |
+    The number of bad commands after which the backend ends a POP3 session
+    with `-ERR too many errors, closing`. Load refuses `0`.
+
 protocol.jmap.jmap_base_url:
   type: string
   default: ""
