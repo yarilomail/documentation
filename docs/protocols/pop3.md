@@ -125,6 +125,8 @@ A session that is not resumed gets `-ERR [SYS/TEMP] Server unavailable, try agai
 | `lock` | another session holds the `pop3_lock_session` lock |
 | `refused` | the new backend refused the session: the folder's UIDVALIDITY changed, or the message of a broken `RETR` or `TOP` is gone |
 
+A session that is not resumed ends as a session without `QUIT`: the backend stores the read marks of its `RETR` commands, unless [`pop3_no_flag_updates`](#protocol.pop3.pop3_no_flag_updates) is `true`, and does not delete the messages that `DELE` marked. When a session moves, the old backend stores the read marks that it has at once. A `RSET` on the new backend clears the deletions, but it does not remove a `\Seen` flag that is already stored.
+
 A session is not resumed after the client's `QUIT` has its reply, when an administrator kicks it, or when the backend ends it: after too many bad commands, or at the idle timeout of 10 minutes. The client then gets the backend's last line, if there is one, and the close. The `reason` label of `yarilo_login_resume_skipped_total{protocol="pop3"}` is `backend_end` for these sessions. Set `protocol.pop3.session_survival.enabled` to `false` to turn POP3 resume off: the auth service then issues no resume ticket for POP3, and a backend restart closes the POP3 sessions, as in releases before 2.4.11. The resume ticket needs [`resume_ticket_key`](/protocols/imap#auth_service.resume_ticket_key), as for IMAP.
 
 <!-- @settings protocol.pop3.session_survival.enabled -->
