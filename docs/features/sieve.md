@@ -78,6 +78,34 @@ The reply is `OK "Putscript would succeed."` or the same `NO (QUOTA/...)` that `
 
 A script name is 1 to 256 characters of valid UTF-8 without control characters, `/`, `\`, U+00FF, U+2028 or U+2029, and is neither `.` nor `..`. Any command naming a script otherwise gets `NO "Invalid script name."`.
 
+### Session resume after a backend restart
+
+When a backend pod stops, `yarilo-managesieve-login` keeps the client's ManageSieve sessions. It opens each session again on the backend that the director names, and the client stays connected. A ManageSieve session keeps no state on the backend: the scripts are in storage. Thus the login pod opens a new session on the new backend and does not send its greeting to the client.
+
+The backend tells the login pod where each reply ends. Commands that were in progress when the connection broke:
+
+- `CAPABILITY`, `LISTSCRIPTS`, `GETSCRIPT`, `HAVESPACE`, `CHECKSCRIPT`, `NOOP`, `PUTSCRIPT` and `SETACTIVE` are sent again to the new backend. A second `PUTSCRIPT` of the same script, or a second `SETACTIVE`, gives the same result.
+- `DELETESCRIPT` and `RENAMESCRIPT` get `NO (TRYLATER)`. A second run can fail where the first run did its work. The client can send the command again.
+- A command that is larger than the login pod keeps gets `NO (TRYLATER)`. To send a command again, the login pod keeps it up to [`sieve_max_script_size`](#sieve.sieve_max_script_size) plus 64 KiB for the command line. When `sieve_max_script_size` is 0, the login pod keeps a command up to 64 KiB.
+- A literal goes to the new backend as a non-synchronizing literal (`{n+}`), the form that RFC 5804 §4 specifies for the client. The client gets no second continuation `OK`.
+
+Commands that the client sends during the resume wait in the login pod, at most [`resume_held_commands`](/protocols/imap#login.resume_held_commands). After a waiting command with a literal, the login pod reads no more from the client until the resume ends. The resume uses the same settings as the IMAP resume: [`backend_resume_window`](/protocols/imap#login.backend_resume_window), [`backend_leave_wait`](/protocols/imap#login.backend_leave_wait) and [`backend_user_timeout`](/protocols/imap#login.backend_user_timeout). When the director removes a backend, a session moves at the end of the reply in progress.
+
+A session that is not resumed gets `BYE (TRYLATER) "Server unavailable, try again later."`, and the login pod closes the connection. If the connection broke in the middle of a reply, the login pod only closes the connection: a `BYE` line in a reply would corrupt it. The `reason` label of `yarilo_login_sessions_dropped_total{protocol="managesieve"}` gives the cause:
+
+| Reason (`reason` label) | Cause |
+|:---|:---|
+| `not_resumable` | the backend is from an older release, which does not tell where a reply ends |
+| `mid_line` | the connection broke in the middle of a reply |
+| `held_full` | the client sent more commands than `resume_held_commands` during the resume |
+| `window` | no backend took the session before `backend_resume_window` ended |
+| `credential` | the auth service refused the resume: the user is unknown or disabled, the login is not permitted from the client's network, or the session is no longer live |
+| `refused` | the new backend refused the new session |
+
+A session that the client ends with `LOGOUT`, or that an administrator kicks, is not resumed. Set `protocol.managesieve.session_survival.enabled` to `false` to turn ManageSieve resume off: the auth service then issues no resume ticket for ManageSieve, and a backend restart closes the ManageSieve sessions, as in releases before 2.4.11. The resume ticket needs [`resume_ticket_key`](/protocols/imap#auth_service.resume_ticket_key), as for IMAP.
+
+<!-- @settings protocol.managesieve.session_survival.enabled -->
+
 ## Testing for an extension (`ihave`)
 
 `ihave` (RFC 5463) answers from the script's set (see below): it is true only for extensions the build supports and the set allows. `variables` and `encoded-character` are never reported.

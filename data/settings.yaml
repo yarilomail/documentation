@@ -254,13 +254,33 @@ protocol.imap.session_survival.enabled:
   see_also: [login.backend_resume_window, auth_service.resume_ticket_key, login.backend_user_timeout]
   description: |
     Turns IMAP session survival on or off in the login pods. When the value is
-    `false`, a session ends when its backend stops, as before session
+    `false`, an IMAP session ends when its backend stops, as before session
     survival. The login pod does not ask the backend for snapshots,
-    `yarilo-auth` gives no resume tickets, and a `backend-removed` kick
-    closes the session. `login.backend_resume_window` has no effect, and
-    Yarilo does not do its load checks. When the value is `true`, a window
-    of `0` turns off only that part. `login.backend_user_timeout` is not
-    part of this switch.
+    `yarilo-auth` gives no resume tickets for IMAP, and a `backend-removed`
+    kick closes the session. `login.backend_resume_window` has no effect on
+    the IMAP login pods. When this value and
+    `protocol.managesieve.session_survival.enabled` are both `false`, Yarilo
+    does not do the load checks of the window. When the value is `true`, a
+    window of `0` turns off only that part. `login.backend_user_timeout` is
+    not part of this switch.
+
+protocol.managesieve.session_survival.enabled:
+  type: boolean
+  default: true
+  helm: protocol.managesieve.session_survival.enabled
+  added: 2.4.11
+  see_also: [protocol.imap.session_survival.enabled, login.backend_resume_window, auth_service.resume_ticket_key]
+  description: |
+    Turns ManageSieve session survival on or off in the login pods. See
+    [Session resume after a backend restart](/features/sieve#session-resume-after-a-backend-restart).
+    When the value is `false`, a ManageSieve session ends when its backend
+    stops, as before session survival. The login pod copies the data between
+    the client and the backend and keeps no commands, `yarilo-auth` gives no
+    resume tickets for ManageSieve, and a `backend-removed` kick closes the
+    session. `login.backend_resume_window` has no effect on the ManageSieve
+    login pods. When this value and
+    `protocol.imap.session_survival.enabled` are both `false`, Yarilo does
+    not do the load checks of the window.
 
 login.backend_resume_window:
   type: integer
@@ -270,11 +290,12 @@ login.backend_resume_window:
   added: 2.4.11
   see_also: [login.backend_user_timeout, login.resume_held_commands, protocol.imap.imap_resume_state_max_size, auth_service.resume_ticket_key]
   description: |
-    The time that an IMAP login pod keeps a session after its connection to
-    the backend breaks. In this time, the login pod opens the session again
-    on the backend that the director names. The client stays connected and
-    sees no break. See
-    [Session resume after a backend restart](/protocols/imap#session-resume-after-a-backend-restart).
+    The time that an IMAP or ManageSieve login pod keeps a session after its
+    connection to the backend breaks. In this time, the login pod opens the
+    session again on the backend that the director names. The client stays
+    connected and sees no break. See
+    [IMAP session resume](/protocols/imap#session-resume-after-a-backend-restart)
+    and [ManageSieve session resume](/features/sieve#session-resume-after-a-backend-restart).
     `0` turns resume off.
 
     The value must be at least `director_service.backend_expire` plus
@@ -290,11 +311,12 @@ login.backend_leave_wait:
   helm: login.backend_leave_wait
   added: 2.4.11
   advanced: true
-  see_also: [login.backend_resume_window, protocol.imap.session_survival.enabled]
+  see_also: [login.backend_resume_window, protocol.imap.session_survival.enabled, protocol.managesieve.session_survival.enabled]
   description: |
-    The maximum time, from the removal, that an IMAP session waits to move
-    off a backend that the director removed. The session moves when no
-    command other than `IDLE` is in progress. After this time, the login pod
+    The maximum time, from the removal, that an IMAP or ManageSieve session
+    waits to move off a backend that the director removed. An IMAP session
+    moves when no command other than `IDLE` is in progress. A ManageSieve
+    session moves when no command waits for its reply. After this time, the login pod
     closes the connection to the backend and resumes the session as after a
     break. This limit is necessary when a backend stops and its connections
     do not close. `0` sets no limit: the session waits until the connection
@@ -302,7 +324,8 @@ login.backend_leave_wait:
 
     The value must be less than `backend_resume_window`. Yarilo does not
     start when this check fails. When `protocol.imap.session_survival.enabled`
-    is `false`, Yarilo does not read this value.
+    and `protocol.managesieve.session_survival.enabled` are both `false`,
+    Yarilo does not read this value.
 
 login.backend_user_timeout:
   type: integer
