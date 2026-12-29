@@ -111,7 +111,7 @@ A message that another session removed keeps its number in the listing. `RETR` o
 
 Commands that the client sends during the resume wait in the login pod, at most [`resume_held_commands`](/protocols/imap#login.resume_held_commands). The resume uses the same settings as the IMAP resume: [`backend_resume_window`](/protocols/imap#login.backend_resume_window), [`backend_leave_wait`](/protocols/imap#login.backend_leave_wait) and [`backend_user_timeout`](/protocols/imap#login.backend_user_timeout). When the director removes a backend, a session moves at the end of the reply in progress.
 
-With [`pop3_lock_session`](#protocol.pop3.pop3_lock_session), the lock file holds the session ID. The new backend takes the lock of the same session. A lock of another session stops the resume.
+With [`pop3_lock_session`](#protocol.pop3.pop3_lock_session), the lock file holds the session ID. The new backend takes the lock of the same session. When the old backend then ends its part of the session, it does not remove the lock that the new backend holds. A lock of another session stops the resume.
 
 A session that is not resumed gets `-ERR [SYS/TEMP] Server unavailable, try again later.`, and the login pod closes the connection. If the connection broke in the middle of a reply, the login pod only closes the connection: a line in a reply would corrupt it. The `reason` label of `yarilo_login_sessions_dropped_total{protocol="pop3"}` (or `pop3s`) gives the cause:
 
@@ -125,7 +125,7 @@ A session that is not resumed gets `-ERR [SYS/TEMP] Server unavailable, try agai
 | `lock` | another session holds the `pop3_lock_session` lock |
 | `refused` | the new backend refused the session: the folder's UIDVALIDITY changed, or the message of a broken `RETR` or `TOP` is gone |
 
-A session is not resumed after the client's `QUIT` has its reply, or when an administrator kicks it. Set `protocol.pop3.session_survival.enabled` to `false` to turn POP3 resume off: the auth service then issues no resume ticket for POP3, and a backend restart closes the POP3 sessions, as in releases before 2.4.11. The resume ticket needs [`resume_ticket_key`](/protocols/imap#auth_service.resume_ticket_key), as for IMAP.
+A session is not resumed after the client's `QUIT` has its reply, when an administrator kicks it, or when the backend ends it: after too many bad commands, or at the idle timeout of 10 minutes. The client then gets the backend's last line, if there is one, and the close. The `reason` label of `yarilo_login_resume_skipped_total{protocol="pop3"}` is `backend_end` for these sessions. Set `protocol.pop3.session_survival.enabled` to `false` to turn POP3 resume off: the auth service then issues no resume ticket for POP3, and a backend restart closes the POP3 sessions, as in releases before 2.4.11. The resume ticket needs [`resume_ticket_key`](/protocols/imap#auth_service.resume_ticket_key), as for IMAP.
 
 <!-- @settings protocol.pop3.session_survival.enabled -->
 

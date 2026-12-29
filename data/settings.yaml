@@ -3722,9 +3722,10 @@ protocol.pop3.pop3_lock_session:
   description: |
     Create a dotlock at `$HOME/yarilo-pop3-session.lock` after login, so
     another replica on the same PVC cannot serve the user at the same time.
-    Locks older than 10 minutes are stolen. The lock holds the process ID and
-    the session ID. When a session is resumed on another backend, the new
-    backend takes the lock of the same session.
+    Locks older than 10 minutes are stolen. The lock holds the process ID,
+    the session ID and a value of its own. When a session is resumed on
+    another backend, the new backend takes the lock of the same session, and
+    the old backend does not remove it at its end.
 
 protocol.pop3.pop3_resume_state_max_size:
   type: integer
