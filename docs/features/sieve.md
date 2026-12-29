@@ -86,7 +86,7 @@ The backend tells the login pod where each reply ends. Commands that were in pro
 
 - `CAPABILITY`, `LISTSCRIPTS`, `GETSCRIPT`, `HAVESPACE`, `CHECKSCRIPT`, `NOOP`, `PUTSCRIPT` and `SETACTIVE` are sent again to the new backend. A second `PUTSCRIPT` of the same script, or a second `SETACTIVE`, gives the same result.
 - `DELETESCRIPT` and `RENAMESCRIPT` get `NO (TRYLATER)`. A second run can fail where the first run did its work. The client can send the command again.
-- A command with a literal larger than [`sieve_max_script_size`](#sieve.sieve_max_script_size) gets `NO (TRYLATER)`: the login pod keeps a command up to this size to send it again.
+- A command that is larger than the login pod keeps gets `NO (TRYLATER)`. To send a command again, the login pod keeps it up to [`sieve_max_script_size`](#sieve.sieve_max_script_size) plus 64 KiB for the command line. When `sieve_max_script_size` is 0, the login pod keeps a command up to 64 KiB.
 - A literal goes to the new backend as a non-synchronizing literal (`{n+}`), the form that RFC 5804 §4 specifies for the client. The client gets no second continuation `OK`.
 
 Commands that the client sends during the resume wait in the login pod, at most [`resume_held_commands`](/protocols/imap#login.resume_held_commands). After a waiting command with a literal, the login pod reads no more from the client until the resume ends. The resume uses the same settings as the IMAP resume: [`backend_resume_window`](/protocols/imap#login.backend_resume_window), [`backend_leave_wait`](/protocols/imap#login.backend_leave_wait) and [`backend_user_timeout`](/protocols/imap#login.backend_user_timeout). When the director removes a backend, a session moves at the end of the reply in progress.
