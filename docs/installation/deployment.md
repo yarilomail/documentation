@@ -1079,7 +1079,7 @@ In embedded mode the identical byte stream runs over the Unix socket `/run/yaril
 
 > LOCK\t<resource>\t<owner>\t<ttl_ms>[\t<site>]\n
 < OK\t<lock_id>\n           # acquired
-< BUSY\t<current_owner>\t<site>\n   # held by someone else
+< BUSY\t<current_owner>\t<site>\t<peer>\t<held_ms>\n   # held by someone else
 
 > UNLOCK\t<lock_id>\n
 < OK\n | NOT_FOUND\n
@@ -1098,6 +1098,11 @@ In embedded mode the identical byte stream runs over the Unix socket `/run/yaril
 ```
 
 `<site>` names the code path taking the lock, so a `BUSY` reply says who holds it and where.
+`<peer>` is the address that the holder's request came from, and `<held_ms>` is how long the
+holder has held the lock, in milliseconds. Both are empty when the server does not know them: the
+lock was taken through a server that did not record them. A client that reads only the first three
+fields reads this reply correctly. When a client reads a reply of a server that does not send
+`<peer>` and `<held_ms>`, it reports them as unknown.
 `LOCK-SHARED` takes the same arguments as `LOCK`.
 
 `<generation>` names the lock state the server serves. A client keeps the one its handshakes
@@ -1112,7 +1117,13 @@ an older client reads only the first three fields.
 `LOCK-WAIT\t<resource>\t<owner>\t<ttl_ms>\t<site>\t<wait_ms>`. Within that limit the caller
 waits in the server's queue - the order the backend keeps for every replica - and is answered
 `OK` once the lock is its own. When the limit runs out the answer is `BUSY` with the current
-owner and site. A malformed limit answers `ERROR bad_wait`.
+owner, site, peer and age of the hold, also for a caller whose turn did not come. A malformed
+limit answers `ERROR bad_wait`.
+
+The caller's wait limit is the limit it sends, or the time to its own deadline if that is
+shorter. A caller that gives no limit and no deadline waits 30 seconds. The client keeps the
+connection open for the limit plus `locks_client.locks_client_wait_deadline_margin`, so that the `BUSY`
+answer, which names the holder, arrives. A refusal that the client cuts itself names no holder.
 
 ### What stays inside the session processes
 
