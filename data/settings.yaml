@@ -1148,6 +1148,28 @@ locks_client.locks_client_wait_deadline_margin:
     the lock service unavailable. A request deadline that comes earlier
     wins. Must be above `0`.
 
+locks_client.locks_client_default_wait:
+  type: integer
+  unit: seconds
+  default: 30
+  helm: components.locks.client.default_wait
+  added: 2.4.11
+  description: |
+    How long a session process waits in the `yarilo-locks` queue for a lock
+    when its caller gives no wait limit and no deadline of its own. A caller
+    that gives one waits that long, also past this value. Must be above `0`.
+
+locks_client.locks_client_busy_backoff_max_ms:
+  type: integer
+  unit: milliseconds
+  default: 100
+  helm: components.locks.client.busy_backoff_max_ms
+  added: 2.4.11
+  description: |
+    The longest pause between two tries of a lock against a lock service that
+    does not queue waiters. The pause starts at 1 ms and doubles up to this
+    value. Must be above `0`.
+
 internal_tls.enabled:
   type: boolean
   default: true
@@ -5152,6 +5174,31 @@ fts.fts_index_busy_retry_max_delay:
   description: |
     The longest wait between two attempts of a pass that found its folder
     busy. Load refuses `0`.
+
+fts.fts_index_db_lock_attempts:
+  type: integer
+  default: 3
+  helm: fts.fts_index_db_lock_attempts
+  added: 2.4.11
+  see_also: [fts.fts_index_db_lock_retry_delay_ms]
+  description: |
+    The number of tries of an index write that the search database refuses
+    because its own write lock is held, the first try included. This lock is
+    the database's, not the `yarilo-locks` lock of the user's index. After the
+    last refused try, the write fails with the database's error. Load refuses
+    `0`.
+
+fts.fts_index_db_lock_retry_delay_ms:
+  type: integer
+  unit: milliseconds
+  default: 200
+  helm: fts.fts_index_db_lock_retry_delay_ms
+  added: 2.4.11
+  see_also: [fts.fts_index_db_lock_attempts]
+  description: |
+    The wait between two tries of an index write that the search database
+    refused as locked. Each wait adds 1 to `fts_index_lock_retry_total`.
+    Load refuses `0`.
 
 fts.fts_dial_timeout:
   type: integer

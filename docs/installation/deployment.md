@@ -711,7 +711,7 @@ internal_tls:
   ca:   /etc/yarilo/tls/ca.crt
 ```
 
-<!-- @settings locks_service.mode locks_service.listen locks_service.redis locks_service.socket locks_service.socket_mode locks_service.socket_group locks_client.mode locks_client.endpoints locks_client.socket locks_client.locks_client_wait_deadline_margin -->
+<!-- @settings locks_service.mode locks_service.listen locks_service.redis locks_service.socket locks_service.socket_mode locks_service.socket_group locks_client.mode locks_client.endpoints locks_client.socket locks_client.locks_client_wait_deadline_margin locks_client.locks_client_default_wait locks_client.locks_client_busy_backoff_max_ms -->
 
 #### Redis password
 
@@ -1121,7 +1121,10 @@ owner, site, peer and age of the hold, also for a caller whose turn did not come
 limit answers `ERROR bad_wait`.
 
 The caller's wait limit is the limit it sends, or the time to its own deadline if that is
-shorter. A caller that gives no limit and no deadline waits 30 seconds. The client keeps the
+shorter. A caller that gives no limit and no deadline waits
+`locks_client.locks_client_default_wait` seconds (30 by default). Against a lock service that
+does not queue waiters, the client tries again with a pause that doubles from 1 ms up to
+`locks_client.locks_client_busy_backoff_max_ms` (100 by default). The client keeps the
 connection open for the limit plus `locks_client.locks_client_wait_deadline_margin`, so that the `BUSY`
 answer, which names the holder, arrives. A refusal that the client cuts itself names no holder.
 

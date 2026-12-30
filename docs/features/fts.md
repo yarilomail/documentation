@@ -58,6 +58,8 @@ fts:
   fts_index_busy_retries: 6         # attempts of a pass that finds its folder busy
   fts_index_busy_retry_delay_ms: 500  # first wait, doubled at each attempt
   fts_index_busy_retry_max_delay: 30  # seconds, the longest wait
+  fts_index_db_lock_attempts: 3     # tries of a write the search database refuses as locked
+  fts_index_db_lock_retry_delay_ms: 200  # wait between those tries
 
   ## Search behaviour.
   fts_search_add_missing: body-search-only
@@ -222,7 +224,14 @@ increments `fts_index_dropped_total`, which is expected to stay at zero: every
 increment is mail that is not in the index and will not be until something else
 queues that mailbox.
 
-<!-- @settings fts.fts_index_busy_retries fts.fts_index_busy_retry_delay_ms fts.fts_index_busy_retry_max_delay -->
+The search database has a write lock of its own. When it refuses an index
+write because that lock is held, yarilo-fts tries the write again in the same
+pass. It makes `fts_index_db_lock_attempts` tries in all, the first one
+included, and waits `fts_index_db_lock_retry_delay_ms` between two tries. Each
+wait before a next try increments `fts_index_lock_retry_total`. When the last
+try is refused too, the write fails with the database's error.
+
+<!-- @settings fts.fts_index_busy_retries fts.fts_index_busy_retry_delay_ms fts.fts_index_busy_retry_max_delay fts.fts_index_db_lock_attempts fts.fts_index_db_lock_retry_delay_ms -->
 
 ### Telemetry
 
