@@ -18,7 +18,7 @@ A search runs in these steps:
 - Text criteria are looked up in the index. Flags, dates, sizes and other criteria are evaluated from the mail index, and the two results are intersected.
 - When messages are not indexed yet and `fts_search_add_missing` allows it, they are queued first and the search waits for them, up to `fts_search_timeout`. The search reads the status of the index each `fts_search_poll_interval_ms`:
   - While the pass of the folder waits for a worker, or waits to try a busy folder again, the search continues to wait.
-  - When the pass has started and the index stays at the same message for `fts_search_stall_timeout_ms`, the search stops waiting.
+  - When the pass has started and handles no message for `fts_search_stall_timeout_ms`, the search stops waiting. The status of the index tells the last message that the running pass handled. A pass writes its checkpoint only each `fts_commit_limit` messages and at its end, so a long pass that works between two checkpoints does not stop the wait.
   - When the folder has no pass, the search queues it again one time. It queues it again only after the index has moved.
 - When the index cannot answer, IMAP falls back to reading the messages (`fts_search_read_fallback`, on by default). JMAP falls back the same way for a filter of header conditions only, reading headers; with `text` or `body` a lagging index, an unreachable service or a service on a different protocol version answers `serverUnavailable`, and a lookup the service refuses `serverFail`. See [JMAP](/protocols/jmap).
 - With `fts_search_strict`, candidate messages are read again and checked against the RFC substring rule.
@@ -231,6 +231,10 @@ included, and waits `fts_index_db_lock_retry_delay_ms` between two tries. Each
 wait before a next try increments `fts_index_lock_retry_total`. When the last
 try is refused too, the write fails with the database's error.
 
+An `EXPUNGE` notice tries the lock of the user's index one time and does not wait. When the lock is held, yarilo-fts records the notice for the folder, queues a pass of the folder, and answers at once. A session thus does not hold a connection to the service while it waits for the lock. The notices of one folder merge into one record, and `fts_index_retractions_deferred_total` counts them. When the pass is given up after its retries, its notices go with it: `fts_index_retractions_dropped_total` counts that, and a `WARN` line gives the user, the folder, the number of notices and their UID range.
+
+At its start, under the lock, a pass compares the folder with its messages. It does this when the folder has recorded notices, or when the index has more documents for the folder than the folder has messages. Then it removes the documents of the messages that are gone, and `fts_index_reconciled_total{reason}` counts the pass. The second case removes the documents of a notice that was lost: given up, refused while the versions of a rollout are mixed, or lost at a restart.
+
 <!-- @settings fts.fts_index_busy_retries fts.fts_index_busy_retry_delay_ms fts.fts_index_busy_retry_max_delay fts.fts_index_db_lock_attempts fts.fts_index_db_lock_retry_delay_ms -->
 
 ### Telemetry
@@ -252,6 +256,9 @@ try is refused too, the write fails with the database's error.
 | `fts_message_bytes` | the size those two are relative to; 200ms on 30MB and on 3KB are different diagnoses |
 | `fts_index_deferred_total` | passes requeued after losing the lock |
 | `fts_index_dropped_total` | passes given up on. **Expected zero** |
+| `fts_index_retractions_deferred_total` | `EXPUNGE` notices left to the folder's next pass because the index was held |
+| `fts_index_retractions_dropped_total` | folders whose recorded notices were given up with their pass. **Expected zero** |
+| `fts_index_reconciled_total{reason}` | passes that compared their folder with its messages and removed stale documents: `deferred retractions` or `more documents than messages` |
 | `fts_worker_busy_seconds_total` | total time workers spent inside passes; `rate()` divided by `fts_index_workers` is utilisation |
 | `fts_pop_skipped_total` | mailboxes passed over because their user was already being indexed - this is what separates "idle because there is no work" from "idle because the work belongs to busy users" |
 
@@ -275,7 +282,7 @@ The `reason` label tells why the search stopped waiting:
 
 | Reason | When |
 |:---|:---|
-| `no progress` | The pass started, and the index stayed at the same message for `fts_search_stall_timeout_ms`. |
+| `no progress` | The pass started, and it handled no message for `fts_search_stall_timeout_ms`. |
 | `timed out` | The index did not get to the last message in `fts_search_timeout`. |
 | `first index did not start within the grace` | The folder had no index, and no pass started in `fts_search_first_index_grace`. |
 | `first index not built within the timeout` | The folder had no index, and the first pass did not complete in `fts_search_timeout`. |
