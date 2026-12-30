@@ -20,7 +20,7 @@ A search runs in these steps:
   - While the pass of the folder waits for a worker, or waits to try a busy folder again, the search continues to wait.
   - When the pass has started and the index stays at the same message for `fts_search_stall_timeout_ms`, the search stops waiting.
   - When the folder has no pass, the search queues it again one time. It queues it again only after the index has moved.
-- When the index cannot answer, IMAP falls back to reading the messages (`fts_search_read_fallback`, on by default). JMAP falls back the same way for a filter of header conditions only, reading headers; with `text` or `body` a lagging index or an unreachable service answers `serverUnavailable`, and a lookup the service refuses `serverFail`. See [JMAP](/protocols/jmap).
+- When the index cannot answer, IMAP falls back to reading the messages (`fts_search_read_fallback`, on by default). JMAP falls back the same way for a filter of header conditions only, reading headers; with `text` or `body` a lagging index, an unreachable service or a service on a different protocol version answers `serverUnavailable`, and a lookup the service refuses `serverFail`. See [JMAP](/protocols/jmap).
 - With `fts_search_strict`, candidate messages are read again and checked against the RFC substring rule.
 
 A message that cannot be read or parsed is skipped, and indexing carries on with the next one. The skip is logged at `WARN` with the folder and the UID, counted in `fts_index_skipped_total{reason}`, and the folder is marked for repair.
@@ -245,6 +245,43 @@ queues that mailbox.
 | `fts_index_dropped_total` | passes given up on. **Expected zero** |
 | `fts_worker_busy_seconds_total` | total time workers spent inside passes; `rate()` divided by `fts_index_workers` is utilisation |
 | `fts_pop_skipped_total` | mailboxes passed over because their user was already being indexed - this is what separates "idle because there is no work" from "idle because the work belongs to busy users" |
+
+#### Search metrics
+
+The table above is the metrics of `yarilo-fts`. Two more metrics count the searches that do not get their answer from the index. The process that runs the search serves them on its own telemetry listener: IMAP, JMAP or backend-api.
+
+| Metric | Answers |
+|:---|:---|
+| `search_fts_gave_up_total{protocol,reason}` | searches that stopped waiting for the index |
+| `search_read_fallback_total{protocol}` | searches that read the messages because the index could not answer (`fts_search_read_fallback`) |
+
+The `protocol` label names the caller:
+
+- `imap`: IMAP `SEARCH`.
+- `jmap`: JMAP `Email/query`.
+- `backend-api`: the `message/search` and `message/expunge` routes of the backend API.
+- `virtual`: the search that applies the rule of a virtual folder. A rule has no client that can try again, so it reads the messages each time that the index cannot answer.
+
+The `reason` label tells why the search stopped waiting:
+
+| Reason | When |
+|:---|:---|
+| `no progress` | The pass started, and the index stayed at the same message for `fts_search_stall_timeout_ms`. |
+| `timed out` | The index did not get to the last message in `fts_search_timeout`. |
+| `first index did not start within the grace` | The folder had no index, and no pass started in `fts_search_first_index_grace`. |
+| `first index not built within the timeout` | The folder had no index, and the first pass did not complete in `fts_search_timeout`. |
+| `status error` | The search could not read the status of the index. |
+| `prepend error` | The search could not queue the folder. |
+| `add missing unset` | JMAP only. The index is behind and `fts_search_add_missing` is empty, so the query does not wait. |
+
+When an IMAP search stops waiting during the wait, it also writes the `WARN` line `search: fts catch-up giving up`. The line has these fields:
+
+- `reason`: the same value as the label.
+- `indexed`: the last message in the index at the last status read.
+- `want`: the last message of the folder.
+- `start`: the last message in the index when the wait started.
+- `job`: the state of the pass at the last status read that answered: `idle`, `queued`, `deferred` or `running`. The value is `none` when no status read answered.
+- `waited_ms`: how long the search waited.
 
 `fts_fetch_seconds` timed only the open for a long time while the body streamed
 into the tokeniser, so every byte of storage I/O was being counted as parsing -
