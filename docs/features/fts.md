@@ -18,7 +18,7 @@ A search runs in these steps:
 - Text criteria are looked up in the index. Flags, dates, sizes and other criteria are evaluated from the mail index, and the two results are intersected.
 - When messages are not indexed yet and `fts_search_add_missing` allows it, they are queued first and the search waits for them, up to `fts_search_timeout`. The search reads the status of the index each `fts_search_poll_interval_ms`:
   - While the pass of the folder waits for a worker, or waits to try a busy folder again, the search continues to wait.
-  - When the pass has started and handles no message for `fts_search_stall_timeout_ms`, the search stops waiting. The status of the index tells the last message that the running pass handled. A pass writes its checkpoint only each `fts_commit_limit` messages and at its end, so a long pass that works between two checkpoints does not stop the wait.
+  - When the pass has started and handles no message for `fts_search_stall_timeout_ms`, the search stops waiting. The status of the index tells the last message that the running pass handled. A pass writes its checkpoint only each `fts_commit_limit` messages and at its end, so a long pass that works between two checkpoints does not stop the wait. While the pass writes a batch and its checkpoint, the status says `committing`, and that time does not stop the wait either. `fts_search_timeout` still ends a wait for a write that does not end.
   - When the folder has no pass, the search queues it again one time. It queues it again only after the index has moved.
 - When the index cannot answer, IMAP falls back to reading the messages (`fts_search_read_fallback`, on by default). JMAP falls back the same way for a filter of header conditions only, reading headers; with `text` or `body` a lagging index, an unreachable service or a service on a different protocol version answers `serverUnavailable`, and a lookup the service refuses `serverFail`. See [JMAP](/protocols/jmap).
 - With `fts_search_strict`, candidate messages are read again and checked against the RFC substring rule.
@@ -297,7 +297,7 @@ When an IMAP search stops waiting during the wait, it also writes the `WARN` lin
 - `indexed`: the last message in the index at the last status read.
 - `want`: the last message of the folder.
 - `start`: the last message in the index when the wait started.
-- `job`: the state of the pass at the last status read that answered: `idle`, `queued`, `deferred` or `running`. The value is `none` when no status read answered.
+- `job`: the state of the pass at the last status read that answered: `idle`, `queued`, `deferred`, `running` or `committing`. The value is `none` when no status read answered.
 - `waited_ms`: how long the search waited.
 
 `fts_fetch_seconds` timed only the open for a long time while the body streamed
