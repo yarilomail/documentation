@@ -1123,10 +1123,25 @@ limit answers `ERROR bad_wait`.
 The caller's wait limit is the limit it sends, or the time to its own deadline if that is
 shorter. A caller that gives no limit and no deadline waits
 `locks_client.locks_client_default_wait` seconds (30 by default). Against a lock service that
-does not queue waiters, the client tries again with a pause that doubles from 1 ms up to
+does not queue waiters, the client tries again with a pause that starts at
+`locks_client.locks_client_busy_backoff_min_ms` (1 by default) and doubles up to
 `locks_client.locks_client_busy_backoff_max_ms` (100 by default). The client keeps the
 connection open for the limit plus `locks_client.locks_client_wait_deadline_margin`, so that the `BUSY`
 answer, which names the holder, arrives. A refusal that the client cuts itself names no holder.
+
+A release wakes the next caller in the queue through a release subscription in Redis. Three
+settings of `yarilo-locks` control this subscription:
+
+- `locks_service.locks_service_wait_backstop_ms` (1000 by default): when no release announcement
+  comes, the service tries the lock again for a waiting caller at this interval. This covers an
+  announcement that was lost.
+- `locks_service.locks_service_wake_ping_ms` (15000 by default): when the subscription is silent
+  for this long, the service pings it. When the ping gets no answer in the same time, the service
+  takes the subscription again and wakes every waiting caller.
+- `locks_service.locks_service_wake_retry_ms` (100 by default): the pause between two attempts to
+  take the subscription again after the connection to Redis broke.
+
+<!-- @settings locks_client.locks_client_busy_backoff_min_ms locks_service.locks_service_wait_backstop_ms locks_service.locks_service_wake_ping_ms locks_service.locks_service_wake_retry_ms -->
 
 ### What stays inside the session processes
 
