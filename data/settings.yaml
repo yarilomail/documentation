@@ -1117,6 +1117,42 @@ locks_service.socket_group:
     group; a group that does not exist, or that the process may not give the
     socket, stops the start.
 
+locks_service.locks_service_wait_backstop_ms:
+  type: integer
+  unit: milliseconds
+  default: 1000
+  helm: components.locks.service.wait_backstop_ms
+  added: 2.4.11
+  description: |
+    How often `yarilo-locks` tries the lock again for a caller that waits in
+    its queue when no release announcement comes. It covers an announcement
+    that was lost, for example while the release subscription connects again.
+    A release that is announced wakes the next caller at once. Must be above
+    `0`.
+
+locks_service.locks_service_wake_ping_ms:
+  type: integer
+  unit: milliseconds
+  default: 15000
+  helm: components.locks.service.wake_ping_ms
+  added: 2.4.11
+  description: |
+    How long the release subscription of `yarilo-locks` to Redis can stay
+    silent before the service pings it, and how long the ping can stay
+    without an answer. When no answer comes, the service takes the
+    subscription again and wakes every caller that waits. Must be above `0`.
+
+locks_service.locks_service_wake_retry_ms:
+  type: integer
+  unit: milliseconds
+  default: 100
+  helm: components.locks.service.wake_retry_ms
+  added: 2.4.11
+  description: |
+    The pause between two attempts of `yarilo-locks` to take its release
+    subscription again after the connection to Redis broke. Must be above
+    `0`.
+
 locks_client.mode:
   type: string
   default: ""
@@ -1167,8 +1203,21 @@ locks_client.locks_client_busy_backoff_max_ms:
   added: 2.4.11
   description: |
     The longest pause between two tries of a lock against a lock service that
-    does not queue waiters. The pause starts at 1 ms and doubles up to this
-    value. Must be above `0`.
+    does not queue waiters. The pause starts at
+    `locks_client_busy_backoff_min_ms` and doubles up to this value. Must be
+    above `0`.
+
+locks_client.locks_client_busy_backoff_min_ms:
+  type: integer
+  unit: milliseconds
+  default: 1
+  helm: components.locks.client.busy_backoff_min_ms
+  added: 2.4.11
+  description: |
+    The first pause between two tries of a lock against a lock service that
+    does not queue waiters. The pause doubles on each try up to
+    `locks_client_busy_backoff_max_ms`. Must be above `0` and not above
+    `locks_client_busy_backoff_max_ms`.
 
 internal_tls.enabled:
   type: boolean
