@@ -5249,6 +5249,21 @@ fts.fts_index_db_lock_retry_delay_ms:
     refused as locked. Each wait adds 1 to `fts_index_lock_retry_total`.
     Load refuses `0`.
 
+fts.fts_index_reconcile_after_ms:
+  type: integer
+  unit: milliseconds
+  default: 5000
+  helm: fts.fts_index_reconcile_after_ms
+  added: 2.4.11
+  description: |
+    The time after the first sight of an excess in a folder (more documents
+    than messages, with no recorded `EXPUNGE` notice) before a pass reconciles
+    the folder. A pass before this time does not reconcile and adds 1 to
+    `fts_index_reconcile_postponed_total`. An `EXPUNGE` notice that is still on
+    its way thus removes its document, and the folder is not read again. `0`:
+    the next pass that sees the excess reconciles. Load refuses a negative
+    value.
+
 fts.fts_dial_timeout:
   type: integer
   unit: seconds
