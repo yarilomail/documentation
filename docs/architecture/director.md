@@ -162,7 +162,7 @@ Director replicas form a ring on their own. Members are ordered by IP and port, 
 
 `components.director.peers` is a list of seeds. A new director sends `DIRECTOR-JOIN` to them, and membership then spreads around the ring.
 
-Left empty with more than one replica, the seed is the headless `<release>-director-ring:9102` Service. Each cycle the seed name is resolved and every address but the director's own is polled. The ClusterIP `<release>-director` Service is only for the login pods' `LOOKUP`: as a seed it would load-balance, and a director could dial itself.
+Left empty with more than one replica, the seed is the headless `<release>-director-ring:9102` Service. Each cycle the seed name is resolved and every address but the director's own is polled, all at the same time. A peer that does not answer thus does not delay the join through the others. The ClusterIP `<release>-director` Service is only for the login pods' `LOOKUP`: as a seed it would load-balance, and a director could dial itself.
 
 The seed is polled every `seed_poll_interval` seconds (default `2`; `0` polls until the first join and then stops). Once the ring holds `min_members` directors (default `3`), the interval becomes `seed_poll_idle_interval` (default `2`). Raising it saves polling, and a dead member is evicted more slowly.
 
