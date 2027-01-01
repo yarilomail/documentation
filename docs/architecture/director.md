@@ -164,11 +164,13 @@ Director replicas form a ring on their own. Members are ordered by IP and port, 
 
 Left empty with more than one replica, the seed is the headless `<release>-director-ring:9102` Service. Each cycle the seed name is resolved and every address but the director's own is polled. The ClusterIP `<release>-director` Service is only for the login pods' `LOOKUP`: as a seed it would load-balance, and a director could dial itself.
 
-The seed is polled every `seed_poll_interval` seconds (default `2`; a negative value polls once). Once the ring holds `min_members` directors (default `3`), the interval becomes `seed_poll_idle_interval` (default `2`). Raising it saves polling, and a dead member is evicted more slowly.
+The seed is polled every `seed_poll_interval` seconds (default `2`; `0` polls until the first join and then stops). Once the ring holds `min_members` directors (default `3`), the interval becomes `seed_poll_idle_interval` (default `2`). Raising it saves polling, and a dead member is evicted more slowly.
 
 `components.director.ring_secret` (generated into the Secret `<release>-director-ring-secret`) authenticates every join and every ring connection. Without it a director never joins and runs alone. When `join_allowed_nets` is set, only those addresses may join. Every director must run a release that speaks the same join proof, so a ring being upgraded re-forms once the rollout completes.
 
-<!-- @settings director_service.seed_poll_interval director_service.seed_poll_idle_interval director_service.min_members director_service.ring_secret -->
+A director that has peers reports ready after its first join. At that time it knows the members, the user assignments and the domain placements of the ring, so the first login through it agrees with the other directors. If no peer answers, the director reports ready after `join_ready_wait` seconds (default `15`) and logs a warning, so a ring can start when all its other members are down. A director with no peers does not wait.
+
+<!-- @settings director_service.seed_poll_interval director_service.seed_poll_idle_interval director_service.join_ready_wait director_service.min_members director_service.ring_secret -->
 
 ### Keeping the view consistent
 
