@@ -2676,7 +2676,8 @@ director_service.peer_dial_timeout:
   description: |
     The dial to a ring peer, and the dial to the director from a login
     process, lmtp-login, jmap-login and backend-api. They read the same
-    key.
+    key. It is also the longest time that a director which joins the ring
+    waits for the next data from a peer that stops its answer.
 
 director_service.dial_back_timeout:
   type: integer

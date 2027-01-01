@@ -122,8 +122,13 @@ a correctness property here rather than an optimisation.
 Merging keeps the widest range: the pass covers the highest UID any request
 asked for, and the smaller `max_recent` bound, where `0` (no bound) is the
 smallest, so a request without a bound lifts it. A priority request (a search
-catch-up) for a mailbox already queued **moves** it to the front instead of
-adding a second entry.
+catch-up) for a mailbox already queued **moves** it ahead of the background work
+instead of adding a second entry.
+
+Priority requests are served in the sequence in which they came. A new request
+goes behind those that wait, and a mailbox that has a priority position keeps it
+when a search asks for it again. Thus a user who searches frequently does not
+delay a user who searches one time.
 
 A request that arrives while its mailbox is being indexed is not dropped: the
 running pass read its checkpoint before that request existed and will not cover
