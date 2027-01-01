@@ -5328,6 +5328,21 @@ fts.fts_index_reconcile_after_ms:
     the next pass that sees the excess reconciles. Load refuses a negative
     value.
 
+fts.fts_index_write_idle_ms:
+  type: integer
+  unit: milliseconds
+  default: 1000
+  helm: fts.fts_index_write_idle_ms
+  added: 2.4.11
+  description: |
+    The time with no index write for a user before `yarilo-fts` gives up the
+    write lock of that user's index. The index stays open for searches until
+    `fts_handle_idle_timeout`, and the next write opens it for writing again.
+    A user who moved to another backend is indexed there only after the old
+    backend gives up the lock. A lower value makes that wait shorter and opens
+    the index more often. `0`: the lock is held until the index handle closes.
+    Load refuses a negative value.
+
 fts.fts_dial_timeout:
   type: integer
   unit: seconds
