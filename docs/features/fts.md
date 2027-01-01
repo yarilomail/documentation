@@ -46,7 +46,7 @@ fts:
   fts_auth_master_addr: ""          # yarilo-fts: userdb of the user being indexed (storage identity)
   fts_max_conns: 4                  # connections per session process - see below
   fts_storage_type: local           # local | nfs - what the index sits on; nfs skips directory fsyncs
-  fts_handle_idle_timeout: 300      # an idle per-user index handle is closed, releasing its write lock; 0 never closes one
+  fts_handle_idle_timeout: 300      # an idle per-user index handle is closed; 0 never closes one
 
   ## Indexing behaviour.
   fts_autoindex: false
@@ -61,6 +61,7 @@ fts:
   fts_index_db_lock_attempts: 3     # tries of a write the search database refuses as locked
   fts_index_db_lock_retry_delay_ms: 200  # wait between those tries
   fts_index_reconcile_after_ms: 5000  # time after the first sight of an excess before a pass reconciles it
+  fts_index_write_idle_ms: 1000       # a user's index with no write for this time gives up its write lock; 0 keeps it
 
   ## Search behaviour.
   fts_search_add_missing: body-search-only
@@ -233,6 +234,13 @@ wait before a next try increments `fts_index_lock_retry_total`. When the last
 try is refused too, the pass is requeued as after a lost lock, with the same
 backoff and the same number of attempts.
 
+`yarilo-fts` keeps the index of a user open for writing between two passes, and
+the lock stays with it. After `fts_index_write_idle_ms` with no write for the
+user it gives up the lock (default 1000 ms), and
+`fts_index_write_released_total` counts that. This is necessary when a user
+moves to another backend: the `yarilo-fts` there cannot index the user while
+the old one holds the lock. The index stays open for searches.
+
 A failed write is not a fault of the message. When the index cannot store a
 document, for example because the disk is full, the pass stops, and the
 checkpoint stays at the last commit. The pass is then requeued in the same way.
@@ -245,7 +253,7 @@ An `EXPUNGE` notice tries the lock of the user's index one time and does not wai
 
 At its start, under the lock, a pass compares the folder with its messages. It does this when the folder has recorded notices, or when the index has more documents for the folder than the folder has messages up to the checkpoint. Newer messages have no document yet, so the pass does not count them. Then it removes the documents of the messages that are gone, and `fts_index_reconciled_total{reason}` counts the pass. The second case removes the documents of a notice that was lost: given up, refused while the versions of a rollout are mixed, or lost at a restart. In this case the pass does not reconcile at the first sight of the excess. A session can remove a message a few milliseconds before its notice gets to yarilo-fts, and the notice then removes the document at a low cost. So the pass notes the folder and the time, and counts `fts_index_reconcile_postponed_total`. A later pass that sees an excess again reconciles only when the first sight is at least `fts_index_reconcile_after_ms` old (default 5000 ms). A pass before that keeps the note and its time, and counts `fts_index_reconcile_postponed_total` again. With `0`, the next pass that sees the excess reconciles. A notice that was really lost is removed by the first pass after that time. A reconcile reads all the messages of the folder under the lock of the user's index, so it costs more in a large folder. A message that indexing skipped has no document, so each skipped message hides one such document from the count. Compaction removes those later.
 
-<!-- @settings fts.fts_index_busy_retries fts.fts_index_busy_retry_delay_ms fts.fts_index_busy_retry_max_delay fts.fts_index_db_lock_attempts fts.fts_index_db_lock_retry_delay_ms fts.fts_index_reconcile_after_ms -->
+<!-- @settings fts.fts_index_busy_retries fts.fts_index_busy_retry_delay_ms fts.fts_index_busy_retry_max_delay fts.fts_index_db_lock_attempts fts.fts_index_db_lock_retry_delay_ms fts.fts_index_reconcile_after_ms fts.fts_index_write_idle_ms -->
 
 ### Telemetry
 
@@ -267,6 +275,7 @@ At its start, under the lock, a pass compares the folder with its messages. It d
 | `fts_index_deferred_total` | passes requeued after they lost a lock or could not write the index |
 | `fts_index_dropped_total` | passes given up on after all attempts, because of a lock or a write error. **Expected zero** |
 | `fts_index_errors_total` | passes that ended with an error, each attempt counted. A lock that is held counts only when the pass is given up |
+| `fts_index_write_released_total` | write locks given up after `fts_index_write_idle_ms` with no write for the user |
 | `fts_index_retractions_deferred_total` | `EXPUNGE` notices left to the folder's next pass because the index was held |
 | `fts_index_retractions_dropped_total` | folders whose recorded notices were given up with their pass. **Expected zero** |
 | `fts_index_reconciled_total{reason}` | passes that compared their folder with its messages and removed stale documents: `deferred retractions` or `more documents than messages` |
