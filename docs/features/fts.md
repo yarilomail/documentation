@@ -230,7 +230,16 @@ write because that lock is held, yarilo-fts tries the write again in the same
 pass. It makes `fts_index_db_lock_attempts` tries in all, the first one
 included, and waits `fts_index_db_lock_retry_delay_ms` between two tries. Each
 wait before a next try increments `fts_index_lock_retry_total`. When the last
-try is refused too, the write fails with the database's error.
+try is refused too, the pass is requeued as after a lost lock, with the same
+backoff and the same number of attempts.
+
+A failed write is not a fault of the message. When the index cannot store a
+document, for example because the disk is full, the pass stops, and the
+checkpoint stays at the last commit. The pass is then requeued in the same way.
+Each failure is logged at `ERROR` as `fts: index job failed` and counted in
+`fts_index_errors_total`. After the last attempt the pass is dropped. No message
+is skipped: the next delivery to the folder or the next search in it queues a
+pass, and that pass continues from the checkpoint.
 
 An `EXPUNGE` notice tries the lock of the user's index one time and does not wait. When the lock is held, yarilo-fts records the notice for the folder, queues a pass of the folder, and answers at once. A session thus does not hold a connection to the service while it waits for the lock. The notices of one folder merge into one record, and `fts_index_retractions_deferred_total` counts them. When the pass is given up after its retries, its notices go with it: `fts_index_retractions_dropped_total` counts that, and a `WARN` line gives the user, the folder, the number of notices and their UID range.
 
@@ -255,8 +264,9 @@ At its start, under the lock, a pass compares the folder with its messages. It d
 | `fts_prefetch_inflight_bytes` | bytes read ahead and not yet indexed |
 | `fts_prefetch_stall_seconds` | the reader waiting for window space - growth means the ceiling is the bottleneck, not the disk |
 | `fts_message_bytes` | the size those two are relative to; 200ms on 30MB and on 3KB are different diagnoses |
-| `fts_index_deferred_total` | passes requeued after losing the lock |
-| `fts_index_dropped_total` | passes given up on. **Expected zero** |
+| `fts_index_deferred_total` | passes requeued after they lost a lock or could not write the index |
+| `fts_index_dropped_total` | passes given up on after all attempts, because of a lock or a write error. **Expected zero** |
+| `fts_index_errors_total` | passes that ended with an error, each attempt counted. A lock that is held counts only when the pass is given up |
 | `fts_index_retractions_deferred_total` | `EXPUNGE` notices left to the folder's next pass because the index was held |
 | `fts_index_retractions_dropped_total` | folders whose recorded notices were given up with their pass. **Expected zero** |
 | `fts_index_reconciled_total{reason}` | passes that compared their folder with its messages and removed stale documents: `deferred retractions` or `more documents than messages` |
