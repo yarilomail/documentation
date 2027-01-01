@@ -2530,8 +2530,9 @@ director_service.seed_poll_interval:
   helm: components.director.seed_poll_interval
   see_also: [director_service.seed_poll_idle_interval, director_service.min_members]
   description: |
-    How often the seed is polled while the ring is below `min_members`. A
-    negative value polls once.
+    How often the seed is polled while the ring is below `min_members`. `0`:
+    the director polls until its first join and then stops. Load refuses a
+    negative value.
 
 director_service.seed_poll_idle_interval:
   type: integer
@@ -2542,6 +2543,21 @@ director_service.seed_poll_idle_interval:
   description: |
     The poll interval once the ring holds `min_members`. Raising it saves
     polling, and a dead member is evicted more slowly.
+
+director_service.join_ready_wait:
+  type: integer
+  unit: seconds
+  default: 15
+  helm: components.director.join_ready_wait
+  added: 2.4.11
+  see_also: [director_service.peer_dial_timeout, director_service.peer_reconnect_backoff_min]
+  description: |
+    The longest time that a director with peers waits for its first join before
+    it reports ready. It reports ready immediately after the join. If no peer
+    answers in this time, it reports ready and logs a warning. The default is
+    longer than one `peer_dial_timeout` and one `peer_reconnect_backoff_min`
+    together, so one peer that does not answer does not use all of it. `0`:
+    the director does not wait. Load refuses a negative value.
 
 director_service.min_members:
   type: integer
