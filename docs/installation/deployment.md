@@ -344,7 +344,20 @@ Safety + migration:
 One `backend_register` block per pod drives the single `yarilo-backend-reg`
 sidecar; there is **no** per-protocol registration path.
 
-<!-- @settings director_service.backend_expire backend_register.director_addr backend_register.register_interval backend_register.tag backend_register.vhosts backend_register.readiness_dir backend_register.readiness_protocols backend_register.readiness_stale_after backend_register.readiness_touch_interval -->
+**Reconnect to the director.** When the registration connection drops, the
+sidecar waits `reconnect_backoff_min_ms` before it connects again. Each failed
+reconnect doubles the wait, up to `reconnect_backoff_max_ms`. A connection that
+stayed open longer than `backoff_reset_intervals` register intervals sets the
+wait back to the minimum, so a later drop does not start at the maximum.
+`dial_timeout_ms` limits one connection attempt. The minimum must not be above
+the maximum: the config load refuses such a pair.
+
+**Leave on shutdown.** On SIGTERM the sidecar sends BACKEND-DOWN, so the director
+removes the pod from the ring at once and does not wait for the lease to expire.
+Then the sidecar waits `leave_flush_ms` before it stops, so the line reaches the
+director.
+
+<!-- @settings director_service.backend_expire backend_register.director_addr backend_register.register_interval backend_register.tag backend_register.vhosts backend_register.readiness_dir backend_register.readiness_protocols backend_register.readiness_stale_after backend_register.readiness_touch_interval backend_register.reconnect_backoff_min_ms backend_register.reconnect_backoff_max_ms backend_register.dial_timeout_ms backend_register.backoff_reset_intervals backend_register.leave_flush_ms -->
 
 ### Backend watchdog probe
 

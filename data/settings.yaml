@@ -761,6 +761,31 @@ director_service.backend_expire:
     below `jmap_login_service.backend_retry_window` when the director routes
     JMAP.
 
+backend_register.backoff_reset_intervals:
+  type: integer
+  default: 2
+  helm: backend_register.backoff_reset_intervals
+  added: 2.4.11
+  advanced: true
+  see_also: [backend_register.reconnect_backoff_min_ms, backend_register.register_interval]
+  description: |
+    How many `register_interval` periods a registration connection must stay
+    open before the sidecar takes it as healthy. After such a connection drops,
+    the reconnect wait starts again at `reconnect_backoff_min_ms`, not at the
+    wait that the last failures doubled up to. Must be above `0`.
+
+backend_register.dial_timeout_ms:
+  type: integer
+  unit: milliseconds
+  default: 10000
+  helm: backend_register.dial_timeout_ms
+  added: 2.4.11
+  advanced: true
+  see_also: [backend_register.reconnect_backoff_min_ms]
+  description: |
+    The time limit of one connection attempt from the sidecar to the
+    director. Must be above `0`.
+
 backend_register.director_addr:
   type: string
   default: ""
@@ -768,6 +793,19 @@ backend_register.director_addr:
   description: |
     The director Service the registration sidecar sends `BACKEND-UP` to. Any
     replica may answer: the registration is spread around the ring.
+
+backend_register.leave_flush_ms:
+  type: integer
+  unit: milliseconds
+  default: 300
+  helm: backend_register.leave_flush_ms
+  added: 2.4.11
+  advanced: true
+  description: |
+    The time the sidecar waits on shutdown after it sends BACKEND-DOWN, so the
+    line reaches the director before the process stops. The director then
+    removes the pod from the ring at once and does not wait for the lease to
+    expire. Must be above `0`.
 
 backend_register.readiness_dir:
   type: string
@@ -820,6 +858,32 @@ backend_register.readiness_touch_interval:
     How often a protocol container touches its readiness file while it is
     ready. `yarilo-jmap-login` also waits this long between two attempts to
     reach a backend after a restart. Must be above `0`.
+
+backend_register.reconnect_backoff_max_ms:
+  type: integer
+  unit: milliseconds
+  default: 30000
+  helm: backend_register.reconnect_backoff_max_ms
+  added: 2.4.11
+  advanced: true
+  see_also: [backend_register.reconnect_backoff_min_ms]
+  description: |
+    The longest wait of the sidecar before it connects to the director again.
+    Each failed reconnect doubles the wait up to this value. Must be above `0`
+    and not below `reconnect_backoff_min_ms`: load refuses such a pair.
+
+backend_register.reconnect_backoff_min_ms:
+  type: integer
+  unit: milliseconds
+  default: 1000
+  helm: backend_register.reconnect_backoff_min_ms
+  added: 2.4.11
+  advanced: true
+  see_also: [backend_register.reconnect_backoff_max_ms, backend_register.backoff_reset_intervals]
+  description: |
+    The first wait of the sidecar before it connects to the director again,
+    after the registration connection drops. Must be above `0` and not above
+    `reconnect_backoff_max_ms`: load refuses such a pair.
 
 backend_register.register_interval:
   type: integer
