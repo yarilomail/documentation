@@ -176,10 +176,9 @@ handle. On the shared NFS every per-user Xapian dir then has exactly one writer 
 the same "1 user = 1 pod" invariant that keeps a mailbox on one pod gives FTS single-writer for
 free, so `replicas > N` is safe (indexing load follows the users on each pod).
 
-Declare the storage in the chart: `fts.fts_storage_type: "nfs"` for every
-backend tag (the shards live on the tag's RWX PV), `"local"` for a standalone
-on a local PV. It is a declaration, not a detection, and it decides where a
-durability call is real - see the setting's own note in `helm/values.yaml`.
+If the mail volume is on NFS, put its mount path in
+[the list of NFS paths](/storage/index.html#mail-on-nfs). yarilo does not
+find this automatically. For a volume on a local disk, keep the list empty.
 
 ::: warning The NFS export must be `sync`
 This is a server setting no code path can compensate for. NFSv3/v4 require

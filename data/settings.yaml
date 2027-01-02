@@ -4339,6 +4339,16 @@ storage.mail_sync_walk_memory:
     starts; one that finds no room waits for it, and a folder heavier than the
     whole budget is walked alone. `"0"` leaves walks unbounded.
 
+storage.nfs_paths:
+  type: list
+  default: []
+  helm: storage.nfs_paths
+  description: |
+    The paths that are on NFS. Each item is an absolute path prefix, and a
+    prefix matches full path segments: `/var/mail/nfs` does not match
+    `/var/mail/nfs2`. A prefix that is not an absolute path stops the start.
+    An empty list means that no path is on NFS.
+
 storage.storage_lock_method:
   type: string
   default: flock
@@ -4414,7 +4424,7 @@ storage.mailbox_list_validate_fs_names:
 
 storage.mailbox_list_reserved_segments:
   type: list
-  default: [cur, new, tmp, dbox-Mails, fts-flatcurve]
+  default: [cur, new, tmp, dbox-Mails, fts-flatcurve, yarilo-trash]
   helm: storage.mailbox_list_reserved_segments
   description: |
     Names a single hierarchy segment may not take, because the layout owns

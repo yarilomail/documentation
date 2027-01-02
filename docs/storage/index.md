@@ -537,6 +537,36 @@ fold writes the base and drops the log. They are different operations, and the
 expensive one standing in for the cheap one is how a seeding script ends up
 doing eleven full storage scans to get the effect of eleven folds.
 
+## Mail on NFS
+
+On NFS, each server that mounts the volume keeps its own cache of the files.
+Write the mount path of the volume in `storage.nfs_paths`:
+
+```yaml
+storage:
+  nfs_paths: ["/var/mail"]
+```
+
+<!-- @settings storage.nfs_paths -->
+
+If the directory of a search index is below one of these paths, yarilo does not
+send an fsync for that directory. NFS writes changes to a directory to the disk
+before it gives the reply.
+
+This setting replaces `fts.fts_storage_type`. If a configuration contains the
+old key, yarilo does not start, and the message gives the name of the new key.
+
+### How a folder is deleted
+
+yarilo does not remove the directory of a deleted folder immediately. It first
+moves the directory to `yarilo-trash`, in the root directory of the store, and
+then removes it from there. The index of the folder goes the same way, in the
+root directory of the index. This occurs on all volumes, not only on NFS.
+
+On NFS, a directory stays on the disk while a different process has one of its
+files open. The client gets `OK`, and the folder is not in the list. The next
+`DELETE` in the same account removes the remaining files.
+
 ## File locks, the index cache and write concurrency
 
 All under `storage:`.
